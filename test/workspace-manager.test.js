@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { resolveExistingSessions, runWorkspaceManager } from "../src/core.js"
+import { runWorkspaceManager } from "../src/core.js"
+import { resolveExistingSessions } from "../src/shared/workspaces.ts"
 import { fakeDialog } from "./helpers/fake-dialog.js"
 import { NOW } from "./helpers/fixtures.js"
 const sets = [

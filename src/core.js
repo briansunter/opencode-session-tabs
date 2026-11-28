@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { errorMessage } from "./shared/errors.ts"
 import { formatRelativeTime, recentSessionText } from "./shared/format.ts"
 import { isChildSession, validateSessionIDs } from "./shared/sessions.ts"
+import { resolveExistingSessions, validateWorkspaceName } from "./shared/workspaces.ts"
 
 function tabSessionIDs(tabs) {
   return tabs.list().map(tab => tab.sessionID)
@@ -161,122 +162,6 @@ export function subscribeTui(context, rpc) {
     }
   })
   return () => { disposed = true; stop() }
-}
-
-// ---------------------------------------------------------------------------
-// Saved session sets ("workspaces"): durable named lists of session IDs.
-// Storage lives with the server plugin (ctx.storage); every record is
-// revalidated on read so corrupt data degrades to "missing", never to a crash.
-// ---------------------------------------------------------------------------
-
-export function validateWorkspaceName(name) {
-  if (typeof name !== "string") throw new Error("Workspace name must be a string.")
-  const trimmed = name.trim()
-  if (!trimmed) throw new Error("Workspace name cannot be empty.")
-  if (trimmed.length > 64) throw new Error("Workspace name must be at most 64 characters.")
-  if (/[\u0000-\u001f\u007f]/.test(trimmed)) throw new Error("Workspace name cannot contain control characters.")
-  return trimmed
-}
-
-function workspaceTimestamp(value) {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined
-}
-
-// Returns the valid records, sorted by most recently updated. Individual
-// corrupt entries are skipped; the next save rewrites clean data.
-export function normalizeWorkspaceCollection(value) {
-  if (value === undefined || value === null || typeof value !== "object" || Array.isArray(value)) return []
-  const list = []
-  for (const [name, record] of Object.entries(value)) {
-    try {
-      if (!record || typeof record !== "object") continue
-      const sessionIDs = validateSessionIDs(record.sessionIDs)
-      const createdAt = workspaceTimestamp(record.createdAt)
-      const updatedAt = workspaceTimestamp(record.updatedAt)
-      if (createdAt === undefined || updatedAt === undefined) continue
-      list.push({ name: validateWorkspaceName(name), sessionIDs, createdAt, updatedAt })
-    } catch {
-      // Skip the corrupt entry; saving later rewrites the collection without it.
-    }
-  }
-  return list.sort((a, b) => b.updatedAt - a.updatedAt)
-}
-
-export function createWorkspaceStore({ read, write, exists, now = () => Date.now() }) {
-  async function collection() {
-    const raw = await read()
-    const map = raw && typeof raw === "object" && !Array.isArray(raw) && raw.workspaces !== undefined
-      ? raw.workspaces
-      : raw
-    return normalizeWorkspaceCollection(map)
-  }
-  async function persist(list) {
-    const map = {}
-    for (const workspace of list) {
-      map[workspace.name] = {
-        sessionIDs: workspace.sessionIDs,
-        createdAt: workspace.createdAt,
-        updatedAt: workspace.updatedAt,
-      }
-    }
-    await write({ workspaces: map })
-  }
-  return {
-    async list() {
-      return collection()
-    },
-    async get(name) {
-      const clean = validateWorkspaceName(name)
-      return (await collection()).find(workspace => workspace.name === clean)
-    },
-    async save({ name, sessionIDs }, { signal } = {}) {
-      const clean = validateWorkspaceName(name)
-      const ids = validateSessionIDs(sessionIDs)
-      signal?.throwIfAborted()
-      // Refuse to save sessions that do not exist; a saved set must be openable.
-      const missing = []
-      for (const id of ids) {
-        if (!(await exists(id, signal))) missing.push(id)
-      }
-      if (missing.length) {
-        throw new Error(`Cannot save set "${clean}": ${missing.length} session(s) no longer exist: ${missing.join(", ")}.`)
-      }
-      signal?.throwIfAborted()
-      const list = await collection()
-      const previous = list.find(workspace => workspace.name === clean)
-      const record = {
-        name: clean,
-        sessionIDs: ids,
-        createdAt: previous?.createdAt ?? now(),
-        updatedAt: now(),
-      }
-      await persist([...list.filter(workspace => workspace.name !== clean), record])
-      return record
-    },
-    async remove({ name }) {
-      const clean = validateWorkspaceName(name)
-      const list = await collection()
-      if (!list.some(workspace => workspace.name === clean)) return { removed: false }
-      await persist(list.filter(workspace => workspace.name !== clean))
-      return { removed: true }
-    },
-  }
-}
-
-// Checks each saved ID against the authoritative server; missing sessions are
-// reported instead of opened, so stale sets degrade gracefully.
-export async function resolveExistingSessions({ get, sessionIDs }) {
-  const existing = []
-  const stale = []
-  for (const sessionID of sessionIDs) {
-    try {
-      await get(sessionID)
-      existing.push(sessionID)
-    } catch {
-      stale.push(sessionID)
-    }
-  }
-  return { existing, stale }
 }
 
 // ---------------------------------------------------------------------------

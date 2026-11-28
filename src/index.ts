@@ -1,13 +1,7 @@
 import { Plugin } from "@opencode/plugin"
-import { createBridge, createWorkspaceStore } from "./core.js"
+import { createBridge } from "./core.js"
 import { openInput, SessionTabs } from "./rpc.ts"
-
-type WorkspaceRecord = {
-  name: string
-  sessionIDs: string[]
-  createdAt: number
-  updatedAt: number
-}
+import { createWorkspaceStore } from "./shared/workspaces.ts"
 
 export default Plugin.define({
   id: "local.session-tabs",
@@ -47,7 +41,7 @@ export default Plugin.define({
         }
         return bridge.complete({ ...data, error: data.error })
       },
-      workspaceList: async () => ({ workspaces: (await workspaces.list()) as WorkspaceRecord[] }),
+      workspaceList: async () => ({ workspaces: await workspaces.list() }),
       workspaceSave: async (input: unknown, context) => {
         const data = input as { name: string; sessionIDs: string[] }
         return workspaces.save(data, { signal: context.signal })

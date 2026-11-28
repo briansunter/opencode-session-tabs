@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { validateWorkspaceName } from "../src/core.js"
+import { validateWorkspaceName } from "../src/shared/workspaces.ts"
 
 test("workspace names are trimmed, bounded, and control-character free", () => {
   assert.equal(validateWorkspaceName("  daily  "), "daily")

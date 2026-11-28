@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createWorkspaceStore, normalizeWorkspaceCollection } from "../src/core.js"
+import { createWorkspaceStore, normalizeWorkspaceCollection } from "../src/shared/workspaces.ts"
 
 function memoryStorage(initial) {
   let value = initial
