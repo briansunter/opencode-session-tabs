@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createSessionPickerController, pickerCommands } from "../src/picker.tsx"
+import { createSessionPickerController } from "../src/tui/picker/controller.ts"
+import { pickerCommands } from "../src/tui/picker/commands.ts"
 import { NOW, settle } from "./helpers/fixtures.js"
 
 const sessions = [

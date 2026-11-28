@@ -9,7 +9,7 @@ import assert from "node:assert/strict"
 import { testRender } from "@opentui/solid"
 import { createSignal, Show } from "solid-js"
 import type { JSX } from "@opentui/solid"
-import { runSessionPicker } from "../src/picker.tsx"
+import { runSessionPicker } from "../src/tui/picker/flow.ts"
 import { fakeDialog } from "./helpers/fake-dialog.js"
 import { NOW, settle } from "./helpers/fixtures.js"
 

@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui"
 import type { DialogSelectOptions } from "@opencode/plugin/tui/context"
-import { runSessionPicker } from "./picker.tsx"
+import { runSessionPicker } from "./tui/picker/index.ts"
 import { errorMessage } from "./shared/errors.ts"
 import { discoverSessions } from "./tui/discovery.ts"
 import { openTabsInTui } from "./tui/host.ts"
