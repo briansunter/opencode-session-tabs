@@ -1,6 +1,7 @@
 import { errorMessage } from "./shared/errors.ts"
 import { formatRelativeTime } from "./shared/format.ts"
 import { resolveExistingSessions, validateWorkspaceName } from "./shared/workspaces.ts"
+import { runOpenTabs } from "./tui/flows.ts"
 
 // Shared name prompt for saving a set: validates, confirms overwrites, and
 // retries on invalid names. Returns { status: "saved", name } or { status: "cancelled" }.
@@ -42,37 +43,6 @@ export async function promptAndSaveWorkspace({ dialog, toast, listWorkspaceNames
     } catch (error) {
       await dialog.alert({ title: "Could not save set", message: errorMessage(error) })
     }
-  }
-}
-
-function toastForOpen(toast, label, result, focus, staleCount) {
-  const opened = result.opened?.length ?? 0
-  const already = result.alreadyOpen?.length ?? 0
-  if (result.error) {
-    toast({
-      message: `${label}: opened ${opened} tab(s), but OpenCode reported: ${result.error}`,
-      variant: "warning",
-    })
-    return
-  }
-  const parts = [`opened ${opened}`]
-  if (already) parts.push(`${already} already open`)
-  if (staleCount) parts.push(`${staleCount} stale skipped`)
-  toast({
-    message: `${label}: ${parts.join(", ")}${focus ? ", focused the last tab" : ""}.`,
-    variant: "success",
-  })
-}
-
-export async function runOpenTabs(openTabs, toast, label, sessionIDs, { focus = false, staleCount = 0 } = {}) {
-  try {
-    const result = await openTabs(sessionIDs, { focus })
-    toastForOpen(toast, label, result, focus, staleCount)
-    return { status: result.error ? "error" : "opened", ...result, focused: focus && !result.error }
-  } catch (error) {
-    const message = errorMessage(error)
-    toast({ message: `${label}: ${message}`, variant: "error" })
-    return { status: "error", message, opened: [], alreadyOpen: [], focused: false }
   }
 }
 

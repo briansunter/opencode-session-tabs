@@ -25,10 +25,12 @@ import type {
   KeymapLayer,
 } from "@opencode/plugin/tui/context"
 import { batch, createEffect, createMemo, createRoot, createSignal, For, Show, untrack } from "solid-js"
-import { promptAndSaveWorkspace, runOpenTabs } from "./core.js"
+import { promptAndSaveWorkspace } from "./core.js"
 import { errorMessage } from "./shared/errors.ts"
 import { singleLine, summarizeSessions } from "./shared/format.ts"
 import { filterSessions } from "./shared/search.ts"
+import { runOpenTabs } from "./tui/flows.ts"
+import type { OpenTabs } from "./tui/flows.ts"
 import { createPreviewLoader } from "./tui/preview.ts"
 import type { SessionLike } from "./shared/sessions.ts"
 
@@ -608,7 +610,7 @@ export type SessionPickerDeps = {
   readonly shortcut?: (id: string) => readonly string[] | undefined
   readonly themeMode?: string
   readonly loadSessions: () => Promise<unknown>
-  readonly openTabs: (sessionIDs: readonly string[], options?: { focus?: boolean }) => Promise<unknown>
+  readonly openTabs: OpenTabs
   readonly loadPreviewText: (sessionID: string) => Promise<string>
   readonly saveWorkspace: (name: string, sessionIDs: readonly string[]) => Promise<unknown>
   readonly listWorkspaceNames: () => Promise<string[]>
