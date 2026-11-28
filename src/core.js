@@ -1,24 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { errorMessage } from "./shared/errors.ts"
-
-export function validateSessionIDs(sessionIDs) {
-  if (!Array.isArray(sessionIDs) || sessionIDs.length < 1 || sessionIDs.length > 20 ||
-      sessionIDs.some(id => typeof id !== "string" || !/^ses[\w-]+$/.test(id))) {
-    throw new Error("Provide between 1 and 20 existing session IDs beginning with ses.")
-  }
-  return [...new Set(sessionIDs)]
-}
+import { isChildSession, validateSessionIDs } from "./shared/sessions.ts"
 
 function tabSessionIDs(tabs) {
   return tabs.list().map(tab => tab.sessionID)
-}
-
-// A child/subagent session carries a truthy string parentID; roots leave the
-// field absent, null, or empty (the OpenCode client resolves roots the same
-// way, walking `while (parentID)`). Child sessions render inside their
-// parent's tab — they are not tabs of their own.
-export function isChildSession(session) {
-  return typeof session?.parentID === "string" && session.parentID !== ""
 }
 
 // Rejects child/subagent sessions before a single tab is opened. The whole

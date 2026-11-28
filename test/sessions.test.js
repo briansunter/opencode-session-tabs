@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { validateSessionIDs } from "../src/core.js"
+import { validateSessionIDs } from "../src/shared/sessions.ts"
 
 test("validates bounded session IDs and deduplicates", () => {
   assert.deepEqual(validateSessionIDs(["ses_one", "ses_one"]), ["ses_one"])
