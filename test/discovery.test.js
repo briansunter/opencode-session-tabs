@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { discoverSessions } from "../src/core.js"
+import { discoverSessions } from "../src/tui/discovery.ts"
 
 const session = (id, directory = "/code/app") => ({ id, title: id, location: { directory }, time: { updated: 1 } })
 

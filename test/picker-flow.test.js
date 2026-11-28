@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { discoverSessions } from "../src/core.js"
+import { discoverSessions } from "../src/tui/discovery.ts"
 import { pickerCommands, runSessionPicker } from "../src/picker.tsx"
 import { NOW, settle } from "./helpers/fixtures.js"
 import { fakeDialog } from "./helpers/fake-dialog.js"
