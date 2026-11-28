@@ -1,12 +1,43 @@
-import { errorMessage } from "./shared/errors.ts"
-import { formatRelativeTime } from "./shared/format.ts"
-import { resolveExistingSessions, validateWorkspaceName } from "./shared/workspaces.ts"
-import { runOpenTabs } from "./tui/flows.ts"
+import type { Dialog } from "@opencode/plugin/tui/context"
+import { errorMessage } from "../shared/errors.ts"
+import { formatRelativeTime } from "../shared/format.ts"
+import { resolveExistingSessions, validateWorkspaceName } from "../shared/workspaces.ts"
+import type { WorkspaceRecord } from "../shared/workspaces.ts"
+import { runOpenTabs } from "./flows.ts"
+import type { OpenTabs, RunOpenTabsResult, Toast } from "./flows.ts"
 
-// Shared name prompt for saving a set: validates, confirms overwrites, and
-// retries on invalid names. Returns { status: "saved", name } or { status: "cancelled" }.
-export async function promptAndSaveWorkspace({ dialog, toast, listWorkspaceNames, save, sessionIDs, suggestedName }) {
-  let taken = []
+// ---------------------------------------------------------------------------
+// Saved-set flows: the shared save-name prompt and the workspace manager.
+// The interactive picker lives in picker.tsx; the manager here stays on the
+// promise-based dialog.select API.
+// ---------------------------------------------------------------------------
+
+type PromptDialog = Pick<Dialog, "prompt" | "alert" | "confirm">
+
+export type PromptSaveResult =
+  | { readonly status: "saved"; readonly name: string }
+  | { readonly status: "cancelled" }
+
+/**
+ * Shared name prompt for saving a set: validates, confirms overwrites, and
+ * retries on invalid names.
+ */
+export async function promptAndSaveWorkspace({
+  dialog,
+  toast,
+  listWorkspaceNames,
+  save,
+  sessionIDs,
+  suggestedName,
+}: {
+  readonly dialog: PromptDialog
+  readonly toast?: Toast
+  readonly listWorkspaceNames: () => Promise<readonly string[] | undefined>
+  readonly save: (name: string, sessionIDs: readonly string[]) => Promise<WorkspaceRecord>
+  readonly sessionIDs: readonly string[]
+  readonly suggestedName?: string
+}): Promise<PromptSaveResult> {
+  let taken: readonly string[] = []
   try {
     taken = (await listWorkspaceNames()) ?? []
   } catch {
@@ -20,7 +51,7 @@ export async function promptAndSaveWorkspace({ dialog, toast, listWorkspaceNames
       value: suggestedName,
     })
     if (name === undefined) return { status: "cancelled" }
-    let clean
+    let clean: string
     try {
       clean = validateWorkspaceName(name)
     } catch (error) {
@@ -46,50 +77,61 @@ export async function promptAndSaveWorkspace({ dialog, toast, listWorkspaceNames
   }
 }
 
-// ---------------------------------------------------------------------------
-// Batch-open modal. The interactive picker lives in picker.tsx: it renders a
-// custom-JSX dialog through the documented ui.dialog.show API with reactive
-// Solid state, so the search input, query, highlight, selection, and inline
-// preview survive toggles, previews, nested save-set dialogs, and re-shows.
-// The workspace manager below stays on the promise-based dialog.select API.
-// ---------------------------------------------------------------------------
+export type WorkspaceManagerDeps = {
+  readonly dialog: Pick<Dialog, "select" | "prompt" | "alert" | "confirm" | "clear">
+  readonly toast: Toast
+  readonly listWorkspaces: () => Promise<{ readonly workspaces: readonly WorkspaceRecord[] }>
+  readonly saveWorkspace: (name: string, sessionIDs: readonly string[]) => Promise<WorkspaceRecord>
+  readonly removeWorkspace: (name: string) => Promise<{ readonly removed: boolean }>
+  readonly getSession: (sessionID: string) => Promise<unknown>
+  readonly sessionTitle?: (sessionID: string) => string | undefined
+  readonly openTabs: OpenTabs
+  readonly openTabIDs?: () => readonly string[]
+  readonly now?: () => number
+  readonly tabsEnabled?: () => boolean
+}
+
+export type WorkspaceFlowResult =
+  | RunOpenTabsResult
+  | PromptSaveResult
+  | { readonly status: "cancelled" }
+  | { readonly status: "error"; readonly message: string }
 
 // ---------------------------------------------------------------------------
 // Workspace manager: open, prune, delete, and save sets of sessions. Enter
 // opens the highlighted set in background tabs; ctrl+f focuses the last tab.
 // ---------------------------------------------------------------------------
-export async function runWorkspaceManager(deps) {
-  const {
-    dialog,
-    toast,
-    listWorkspaces,
-    saveWorkspace,
-    removeWorkspace,
-    getSession,
-    sessionTitle = () => undefined,
-    openTabs,
-    openTabIDs = () => [],
-    now = () => Date.now(),
-    tabsEnabled,
-  } = deps
+export async function runWorkspaceManager({
+  dialog,
+  toast,
+  listWorkspaces,
+  saveWorkspace,
+  removeWorkspace,
+  getSession,
+  sessionTitle = () => undefined,
+  openTabs,
+  openTabIDs = () => [],
+  now = () => Date.now(),
+  tabsEnabled,
+}: WorkspaceManagerDeps): Promise<WorkspaceFlowResult> {
   if (typeof tabsEnabled === "function" && !tabsEnabled()) {
     toast({ message: "Session tabs are disabled. Enable them in OpenCode settings first.", variant: "error" })
     return { status: "cancelled" }
   }
-  let highlighted
+  let highlighted: string | undefined
 
-  const loadSets = async () => {
+  const loadSets = async (): Promise<WorkspaceRecord[]> => {
     const { workspaces } = await listWorkspaces()
     return [...(Array.isArray(workspaces) ? workspaces : [])].sort((left, right) => right.updatedAt - left.updatedAt)
   }
 
-  const describeSet = set => {
+  const describeSet = (set: WorkspaceRecord): string => {
     const titles = set.sessionIDs.map(id => sessionTitle(id)?.trim() || id)
     const preview = titles.slice(0, 3).join(", ") + (titles.length > 3 ? `, +${titles.length - 3} more` : "")
     return `${set.sessionIDs.length} session(s) · updated ${formatRelativeTime(now(), set.updatedAt)} · ${preview}`
   }
 
-  const openSetWith = async (set, focus) => {
+  const openSetWith = async (set: WorkspaceRecord, focus: boolean): Promise<WorkspaceFlowResult> => {
     const { existing, stale } = await resolveExistingSessions({ get: getSession, sessionIDs: set.sessionIDs })
     if (!stale.length) return runOpenTabs(openTabs, toast, `Set "${set.name}"`, existing, { focus })
     if (!existing.length) {
@@ -108,7 +150,7 @@ export async function runWorkspaceManager(deps) {
     return runOpenTabs(openTabs, toast, `Set "${set.name}"`, existing, { focus, staleCount: stale.length })
   }
 
-  const pruneSet = async set => {
+  const pruneSet = async (set: WorkspaceRecord): Promise<void> => {
     const { existing, stale } = await resolveExistingSessions({ get: getSession, sessionIDs: set.sessionIDs })
     if (!stale.length) {
       toast({ message: `Set "${set.name}" has no stale sessions.`, variant: "info" })
@@ -143,7 +185,7 @@ export async function runWorkspaceManager(deps) {
     }
   }
 
-  const deleteSet = async set => {
+  const deleteSet = async (set: WorkspaceRecord): Promise<void> => {
     const confirm = await dialog.confirm({
       title: "Delete set",
       message: `Delete saved set "${set.name}" (${set.sessionIDs.length} session(s))? Sessions and open tabs are not affected.`,
@@ -161,7 +203,7 @@ export async function runWorkspaceManager(deps) {
     }
   }
 
-  const saveTabs = async () => {
+  const saveTabs = async (): Promise<PromptSaveResult> => {
     const ids = [...new Set(openTabIDs())]
     if (!ids.length) {
       toast({ message: "No open tabs to save.", variant: "warning" })
@@ -177,7 +219,7 @@ export async function runWorkspaceManager(deps) {
   }
 
   while (true) {
-    let sets
+    let sets: WorkspaceRecord[]
     try {
       sets = await loadSets()
     } catch (error) {
@@ -192,8 +234,8 @@ export async function runWorkspaceManager(deps) {
       })
       return saveTabs()
     }
-    let signal = "pending"
-    let target
+    let signal: "pending" | "open" | "open-focus" | "prune" | "delete" | "save" = "pending"
+    let target: string | undefined
     const value = await dialog.select({
       title: "Session workspaces",
       placeholder: "Search saved sets…",

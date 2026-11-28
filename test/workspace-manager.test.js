@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { runWorkspaceManager } from "../src/core.js"
+import { runWorkspaceManager } from "../src/tui/workspaces.ts"
 import { resolveExistingSessions } from "../src/shared/workspaces.ts"
 import { fakeDialog } from "./helpers/fake-dialog.js"
 import { NOW } from "./helpers/fixtures.js"
