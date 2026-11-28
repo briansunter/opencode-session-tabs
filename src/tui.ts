@@ -3,12 +3,12 @@ import type { DialogSelectOptions } from "@opencode/plugin/tui/context"
 import {
   createPreviewSource,
   discoverSessions,
-  errorMessage,
   openTabsInTui,
   runWorkspaceManager,
   subscribeTui,
 } from "./core.js"
 import { runSessionPicker } from "./picker.tsx"
+import { errorMessage } from "./shared/errors.ts"
 import { SessionTabs } from "./rpc.ts"
 
 type WorkspaceRecord = {

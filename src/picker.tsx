@@ -27,13 +27,13 @@ import type {
 import { batch, createEffect, createMemo, createRoot, createSignal, For, Show, untrack } from "solid-js"
 import {
   createPreviewLoader,
-  errorMessage,
   filterSessions,
   promptAndSaveWorkspace,
   runOpenTabs,
   singleLine,
   summarizeSessions,
 } from "./core.js"
+import { errorMessage } from "./shared/errors.ts"
 
 // ---------------------------------------------------------------------------
 // Controller: reactive picker state without any rendering. Created once per

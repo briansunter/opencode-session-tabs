@@ -1,24 +1,5 @@
 import { randomUUID } from "node:crypto"
-
-// ---------------------------------------------------------------------------
-// Error rendering. Rejections that cross an RPC boundary arrive as plain
-// objects (e.g. { _tag: "RpcError", type, message, data }), not Error
-// instances, so String(error) renders "[object Object]". Extract only
-// known-safe string fields; the rest of the object is never serialized —
-// an RpcError's `data` payload can carry request contents that must not
-// be dumped into a toast or dialog.
-// ---------------------------------------------------------------------------
-export function errorMessage(error) {
-  if (typeof error === "string") return error.trim() || "Unknown error."
-  if (error !== null && typeof error === "object") {
-    const message = typeof error.message === "string" ? error.message.trim() : ""
-    if (message) return message
-    const tag = ["_tag", "type", "code"].find(field => typeof error[field] === "string" && error[field].trim())
-    return tag ? `${error[tag].trim()} (no message).` : "Unknown error."
-  }
-  if (error === undefined || error === null) return "Unknown error."
-  return String(error) || "Unknown error."
-}
+import { errorMessage } from "./shared/errors.ts"
 
 export function validateSessionIDs(sessionIDs) {
   if (!Array.isArray(sessionIDs) || sessionIDs.length < 1 || sessionIDs.length > 20 ||
