@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { openTabsInTui } from "../src/core.js"
+import { openTabsInTui } from "../src/tui/host.ts"
 import { openInput as input } from "./helpers/fixtures.js"
 import { fakeTuiHost as host } from "./helpers/tui-host.js"
 

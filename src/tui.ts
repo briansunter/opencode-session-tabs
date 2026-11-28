@@ -1,14 +1,9 @@
 import { Plugin } from "@opencode/plugin/tui"
 import type { DialogSelectOptions } from "@opencode/plugin/tui/context"
-import {
-  createPreviewSource,
-  discoverSessions,
-  openTabsInTui,
-  runWorkspaceManager,
-  subscribeTui,
-} from "./core.js"
+import { createPreviewSource, discoverSessions, runWorkspaceManager, subscribeTui } from "./core.js"
 import { runSessionPicker } from "./picker.tsx"
 import { errorMessage } from "./shared/errors.ts"
+import { openTabsInTui } from "./tui/host.ts"
 import { SessionTabs } from "./rpc.ts"
 
 type WorkspaceRecord = {

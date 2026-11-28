@@ -29,6 +29,6 @@ export function validateSessionIDs(sessionIDs: unknown): string[] {
 // field absent, null, or empty (the OpenCode client resolves roots the same
 // way, walking `while (parentID)`). Child sessions render inside their
 // parent's tab — they are not tabs of their own.
-export function isChildSession(session: { readonly parentID?: unknown } | null | undefined): boolean {
+export function isChildSession(session: { readonly parentID?: unknown } | null | undefined): session is { readonly parentID: string } {
   return typeof session?.parentID === "string" && session.parentID !== ""
 }
