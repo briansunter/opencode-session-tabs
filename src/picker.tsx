@@ -25,15 +25,11 @@ import type {
   KeymapLayer,
 } from "@opencode/plugin/tui/context"
 import { batch, createEffect, createMemo, createRoot, createSignal, For, Show, untrack } from "solid-js"
-import {
-  createPreviewLoader,
-  filterSessions,
-  promptAndSaveWorkspace,
-  runOpenTabs,
-  singleLine,
-  summarizeSessions,
-} from "./core.js"
+import { createPreviewLoader, promptAndSaveWorkspace, runOpenTabs } from "./core.js"
 import { errorMessage } from "./shared/errors.ts"
+import { singleLine, summarizeSessions } from "./shared/format.ts"
+import { filterSessions } from "./shared/search.ts"
+import type { SessionLike } from "./shared/sessions.ts"
 
 // ---------------------------------------------------------------------------
 // Controller: reactive picker state without any rendering. Created once per
@@ -58,7 +54,7 @@ export type PickerRow = {
 }
 
 export type PickerControllerOptions = {
-  readonly sessions: readonly Record<string, unknown>[]
+  readonly sessions: readonly SessionLike[]
   readonly truncated: boolean
   readonly loadPreviewText: (sessionID: string) => Promise<string>
   readonly openTabIDs?: () => readonly string[]
@@ -100,10 +96,6 @@ export type PickerController = {
   dispose(): void
 }
 
-// The summary shape produced by core.js summarizeSessions (JS module; typed
-// structurally here for the reactive memos).
-type Summary = { id: string; title: string; directory: string; updated: string; open?: boolean; preview?: string }
-
 export function createSessionPickerController(options: PickerControllerOptions): PickerController {
   let disposeRoot: (() => void) | undefined
   const controller = createRoot(dispose => {
@@ -127,13 +119,13 @@ export function createSessionPickerController(options: PickerControllerOptions):
     // matches previewed text, re-runs for the newly searchable rows.
     const [previewVersion, setPreviewVersion] = createSignal(0)
 
-    const summaries = createMemo<Summary[]>(() => {
+    const summaries = createMemo(() => {
       previewVersion()
       const list = summarizeSessions(sessions, {
         now: now(),
         openIDs: openTabIDs() as string[],
         formatPath,
-      }) as Summary[]
+      })
       for (const summary of list) {
         const cached = previews.peek(summary.id)
         if (cached !== undefined) summary.preview = cached
@@ -306,7 +298,7 @@ export function createSessionPickerController(options: PickerControllerOptions):
     function previewHeader() {
       const id = previewId()
       if (id === undefined) return undefined
-      const summary = summaries().find((entry: Summary) => entry.id === id)
+      const summary = summaries().find(entry => entry.id === id)
       return `${summary?.title ?? id}${summary?.directory ? ` — ${summary.directory}` : ""}${summary?.updated ? ` (${summary.updated})` : ""}`
     }
 

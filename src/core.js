@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { errorMessage } from "./shared/errors.ts"
+import { formatRelativeTime, recentSessionText } from "./shared/format.ts"
 import { isChildSession, validateSessionIDs } from "./shared/sessions.ts"
 
 function tabSessionIDs(tabs) {
@@ -351,104 +352,6 @@ export async function discoverSessions({ list, pageSize = DISCOVER_PAGE_SIZE, ma
   return { sessions, pages, truncated: more }
 }
 
-// ---------------------------------------------------------------------------
-// Session previews: summaries, relative times, recent message text, search,
-// and a race-safe preview loader. All pure over documented SessionInfo and
-// SessionMessageInfo shapes.
-// ---------------------------------------------------------------------------
-
-export function formatRelativeTime(now, then) {
-  if (typeof then !== "number" || !Number.isFinite(then) || then <= 0) return "unknown"
-  const seconds = Math.max(0, Math.round((now - then) / 1000))
-  if (seconds < 45) return "just now"
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.round(hours / 24)
-  if (days < 7) return `${days}d ago`
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-  const date = new Date(then)
-  const label = `${months[date.getMonth()]} ${date.getDate()}`
-  return date.getFullYear() === new Date(now).getFullYear() ? label : `${label}, ${date.getFullYear()}`
-}
-
-/**
- * Builds display summaries for the picker: newest first, with titles,
- * directories (shortened through formatPath), relative update times, and a
- * tab-open flag per session.
- *
- * @param {readonly Record<string, unknown>[]} sessions
- * @param {{ now?: number, openIDs?: string[], formatPath?: (value: string) => string }} [options]
- * @returns {Array<{ id: string, title: string, directory: string, updated: string, open: boolean, preview?: string }>}
- */
-export function summarizeSessions(sessions, { now, openIDs = [], formatPath = value => value } = {}) {
-  const open = new Set(openIDs)
-  return sessions
-    .map(session => {
-      const rawDirectory = session?.location?.directory ?? session?.directory ?? ""
-      const directory = typeof rawDirectory === "string" && rawDirectory ? formatPath(rawDirectory) : ""
-      return {
-        id: session?.id,
-        title: (typeof session?.title === "string" && session.title.trim()) || "Untitled session",
-        directory,
-        category: directory ? directory.split("/").filter(Boolean).at(-1) : "",
-        updated: formatRelativeTime(now, session?.time?.updated),
-        updatedMs: typeof session?.time?.updated === "number" && Number.isFinite(session.time.updated)
-          ? session.time.updated
-          : 0,
-        open: open.has(session?.id),
-      }
-    })
-    .sort((left, right) => right.updatedMs - left.updatedMs)
-}
-
-function clip(text, limit) {
-  const collapsed = text.replace(/\s+/g, " ").trim()
-  return collapsed.length > limit ? `${collapsed.slice(0, limit - 1).trimEnd()}…` : collapsed
-}
-
-// Last user prompt and last assistant text, each on one line.
-export function recentSessionText(messages, { maxChars = 220 } = {}) {
-  if (!Array.isArray(messages)) return ""
-  let user
-  let assistant
-  for (let index = messages.length - 1; index >= 0 && (!user || !assistant); index--) {
-    const message = messages[index]
-    if (!assistant && message?.type === "assistant") {
-      const text = Array.isArray(message.content)
-        ? message.content.filter(part => part?.type === "text").map(part => part.text).join(" ").trim()
-        : ""
-      if (text) assistant = text
-    } else if (!user && message?.type === "user") {
-      const text = typeof message?.text === "string" ? message.text.trim() : ""
-      if (text) user = text
-    }
-  }
-  const limit = Math.max(40, Math.floor(maxChars / 2))
-  return [
-    user ? `You: ${clip(user, limit)}` : "",
-    assistant ? `Agent: ${clip(assistant, limit)}` : "",
-  ].filter(Boolean).join("\n")
-}
-
-/**
- * Every whitespace-separated term must match title, directory, id, or any
- * preview text loaded so far. Case-insensitive.
- *
- * @param {unknown} query
- * @param {Array<{ id: string, title: string, directory: string, updated?: string, open?: boolean, preview?: string }>} summaries
- * @returns {Array<{ id: string, title: string, directory: string, updated?: string, open?: boolean, preview?: string }>}
- */
-export function filterSessions(query, summaries) {
-  const terms = String(query ?? "").toLowerCase().split(/\s+/).filter(Boolean)
-  if (!terms.length) return summaries
-  return summaries.filter(summary => {
-    const haystack = `${summary.title ?? ""}\n${summary.directory ?? ""}\n${summary.id ?? ""}\n${summary.preview ?? ""}`.toLowerCase()
-    return terms.every(term => haystack.includes(term))
-  })
-}
-
 // Only the most recently started load may cache and report; slower, older
 // loads resolve to null so a fast-moving cursor never shows stale previews.
 export function createPreviewLoader({ load }) {
@@ -570,10 +473,6 @@ export async function promptAndSaveWorkspace({ dialog, toast, listWorkspaceNames
       await dialog.alert({ title: "Could not save set", message: errorMessage(error) })
     }
   }
-}
-
-export function singleLine(text, limit) {
-  return clip(text.split("\n").join(" "), limit)
 }
 
 function toastForOpen(toast, label, result, focus, staleCount) {

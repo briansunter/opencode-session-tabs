@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { filterSessions, summarizeSessions } from "../src/core.js"
+import { summarizeSessions } from "../src/shared/format.ts"
+import { filterSessions } from "../src/shared/search.ts"
 import { NOW } from "./helpers/fixtures.js"
 
 test("summaries order by recency, default titles, shorten directories, and mark open tabs", () => {
@@ -15,7 +16,6 @@ test("summaries order by recency, default titles, shorten directories, and mark 
   assert.deepEqual(summaries.map(summary => summary.id), ["ses_new", "ses_open", "ses_old"])
   assert.equal(summaries[0].title, "Untitled session")
   assert.equal(summaries[0].directory, "~/docs")
-  assert.equal(summaries[0].category, "docs")
   assert.equal(summaries[0].updated, "just now")
   assert.equal(summaries[1].open, true)
   assert.equal(summaries[2].open, false)
