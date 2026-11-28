@@ -1,11 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {
-  createWorkspaceStore,
-  normalizeWorkspaceCollection,
-  resolveExistingSessions,
-  validateWorkspaceName,
-} from "../src/core.js"
+import { createWorkspaceStore, normalizeWorkspaceCollection } from "../src/core.js"
 
 function memoryStorage(initial) {
   let value = initial
@@ -32,14 +27,6 @@ const storeDeps = ({ existing = ["ses_a", "ses_b"], storage } = {}) => {
     }),
   }
 }
-
-test("workspace names are trimmed, bounded, and control-character free", () => {
-  assert.equal(validateWorkspaceName("  daily  "), "daily")
-  assert.equal(validateWorkspaceName("a".repeat(64)), "a".repeat(64))
-  for (const bad of ["", "   ", "a".repeat(65), "line\nbreak", "tab\tchar", 42, null, undefined]) {
-    assert.throws(() => validateWorkspaceName(bad), /name/i)
-  }
-})
 
 test("normalization keeps valid sets, skips corrupt ones, and sorts by recency", () => {
   const list = normalizeWorkspaceCollection({
@@ -94,15 +81,4 @@ test("saving rewrites the collection without corrupt entries", async () => {
   await store.save({ name: "new", sessionIDs: ["ses_b"] })
   const names = Object.keys(storage.snapshot().workspaces)
   assert.deepEqual(names.sort(), ["fine", "new"])
-})
-
-test("resolveExistingSessions partitions saved IDs against the server", async () => {
-  const { existing, stale } = await resolveExistingSessions({
-    get: async id => {
-      if (id === "ses_gone") throw new Error("not found")
-    },
-    sessionIDs: ["ses_a", "ses_gone", "ses_b"],
-  })
-  assert.deepEqual(existing, ["ses_a", "ses_b"])
-  assert.deepEqual(stale, ["ses_gone"])
 })

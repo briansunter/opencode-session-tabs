@@ -1,9 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { runWorkspaceManager } from "../src/core.js"
+import { resolveExistingSessions, runWorkspaceManager } from "../src/core.js"
 import { fakeDialog } from "./helpers/fake-dialog.js"
-
-const NOW = 1_700_000_000_000
+import { NOW } from "./helpers/fixtures.js"
 const sets = [
   { name: "review", sessionIDs: ["ses_a", "ses_gone"], createdAt: NOW - 5000, updatedAt: NOW - 1000 },
   { name: "docs", sessionIDs: ["ses_b"], createdAt: NOW - 9000, updatedAt: NOW - 8000 },
@@ -331,4 +330,15 @@ test("disabled tabs explain themselves instead of opening a modal", async () => 
   assert.deepEqual(outcome, { status: "cancelled" })
   assert.equal(driver.selects.length, 0)
   assert.match(toasts[0].message, /disabled/)
+})
+
+test("resolveExistingSessions partitions saved IDs against the server", async () => {
+  const { existing, stale } = await resolveExistingSessions({
+    get: async id => {
+      if (id === "ses_gone") throw new Error("not found")
+    },
+    sessionIDs: ["ses_a", "ses_gone", "ses_b"],
+  })
+  assert.deepEqual(existing, ["ses_a", "ses_b"])
+  assert.deepEqual(stale, ["ses_gone"])
 })

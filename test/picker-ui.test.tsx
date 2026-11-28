@@ -11,10 +11,9 @@ import { createSignal, Show } from "solid-js"
 import type { JSX } from "@opentui/solid"
 import { runSessionPicker } from "../src/picker.tsx"
 import { fakeDialog } from "./helpers/fake-dialog.js"
+import { NOW, settle } from "./helpers/fixtures.js"
 
 type TestRendererSetup = Awaited<ReturnType<typeof testRender>>
-
-const NOW = 1_700_000_000_000
 
 const sessions = [
   { id: "ses_a", title: "Fix login bug", location: { directory: "/code/app" }, time: { updated: NOW - 60_000 } },
@@ -24,7 +23,6 @@ const sessions = [
 
 const previews: Record<string, string> = { ses_a: "You: why is login broken?\nAgent: token refresh expired" }
 
-const settle = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 type Harness = {
   driver: ReturnType<typeof fakeDialog>
