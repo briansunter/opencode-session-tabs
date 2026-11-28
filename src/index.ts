@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { createBridge } from "./core.js"
+import { createBridge } from "./server/bridge.ts"
 import { openInput, SessionTabs } from "./rpc.ts"
 import { createWorkspaceStore } from "./shared/workspaces.ts"
 

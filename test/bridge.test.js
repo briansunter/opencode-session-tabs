@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createBridge } from "../src/core.js"
+import { createBridge } from "../src/server/bridge.ts"
 import { openInput as input } from "./helpers/fixtures.js"
 
 test("bridge validates all existing sessions before emitting", async () => {
