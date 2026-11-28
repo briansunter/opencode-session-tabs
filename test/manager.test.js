@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { runWorkspaceManager } from "./core.js"
-import { fakeDialog } from "./dialog-driver.js"
+import { runWorkspaceManager } from "../src/core.js"
+import { fakeDialog } from "./helpers/fake-dialog.js"
 
 const NOW = 1_700_000_000_000
 const sets = [

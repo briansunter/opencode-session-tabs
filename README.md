@@ -304,7 +304,7 @@ relative-time and preview-text formatting, search filtering, race-safe preview
 loading with cross-location fallbacks, global paginated session discovery
 (cursor chaining, caps, dedupe, truncation, roots-only filtering), and every
 picker/workspace dialog flow against a scripted fake dialog. The picker
-additionally has real-UI tests (`picker-ui.test.tsx`) that mount the actual
+additionally has real-UI tests (`test/picker-ui.test.tsx`) that mount the actual
 dialog through OpenTUI's test renderer and type into the real search input:
 they pin the exact query, highlight, and selection across toggles, inline
 previews, Escape handling, and full save-set round-trips, plus the modal
@@ -312,11 +312,11 @@ keymap scope the bindings live in.
 
 ### How it works
 
-1. `index.ts` registers the tool and workspace RPC with OpenCode's V2 server plugin API, storing
+1. `src/index.ts` registers the tool and workspace RPC with OpenCode's V2 server plugin API, storing
    saved sets in plugin storage (`ctx.storage`).
 2. The tool validates the sessions (or resolves a saved set, then validates) and emits an RPC
-   request defined in `rpc.ts`.
-3. `tui.ts` listens for requests from sessions open in that TUI, and registers the picker and
+   request defined in `src/rpc.ts`.
+3. `src/tui.ts` listens for requests from sessions open in that TUI, and registers the picker and
    workspaces commands in a keymap layer.
 4. One TUI claims the request, preloads the sessions, and opens their tabs; the TUI acknowledges
    the result, which the tool returns to the agent.
@@ -334,9 +334,9 @@ keymap scope the bindings live in.
    async races; loaded preview text also joins the search haystack. The workspaces dialog is
    built from the promise-based `ui.dialog.select` API.
 
-`core.js` contains the bridge, tab, workspace, and preview logic; `picker.tsx` holds the
-reactive picker controller, its Solid dialog view, and the picker flow. The `*.test.js` files
-test the logic against mocked host APIs, and `picker-ui.test.tsx` exercises the rendered
+`src/core.js` contains the bridge, tab, workspace, and preview logic; `src/picker.tsx` holds the
+reactive picker controller, its Solid dialog view, and the picker flow. The `test/*.test.js` files
+test the logic against mocked host APIs, and `test/picker-ui.test.tsx` exercises the rendered
 dialog itself through OpenTUI's test renderer. The plugin uses OpenCode's existing authenticated
 connection—no extra service, database, or credential store.
 

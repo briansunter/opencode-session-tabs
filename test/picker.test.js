@@ -1,8 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createSessionPickerController, pickerCommands, runSessionPicker } from "./picker.tsx"
-import { discoverSessions } from "./core.js"
-import { fakeDialog } from "./dialog-driver.js"
+import { createSessionPickerController, pickerCommands, runSessionPicker } from "../src/picker.tsx"
+import { discoverSessions } from "../src/core.js"
+import { fakeDialog } from "./helpers/fake-dialog.js"
 
 const NOW = 1_700_000_000_000
 

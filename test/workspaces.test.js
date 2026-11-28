@@ -5,7 +5,7 @@ import {
   normalizeWorkspaceCollection,
   resolveExistingSessions,
   validateWorkspaceName,
-} from "./core.js"
+} from "../src/core.js"
 
 function memoryStorage(initial) {
   let value = initial

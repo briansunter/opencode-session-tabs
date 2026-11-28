@@ -9,8 +9,8 @@ import assert from "node:assert/strict"
 import { testRender } from "@opentui/solid"
 import { createSignal, Show } from "solid-js"
 import type { JSX } from "@opentui/solid"
-import { runSessionPicker } from "./picker.tsx"
-import { fakeDialog } from "./dialog-driver.js"
+import { runSessionPicker } from "../src/picker.tsx"
+import { fakeDialog } from "./helpers/fake-dialog.js"
 
 type TestRendererSetup = Awaited<ReturnType<typeof testRender>>
 

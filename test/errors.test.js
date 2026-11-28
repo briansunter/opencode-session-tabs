@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { errorMessage } from "./core.js"
+import { errorMessage } from "../src/core.js"
 
 // Regression: RPC rejections cross the wire as plain objects (verified wire
 // shape from @opencode/client promise types), not Error instances, so

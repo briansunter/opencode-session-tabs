@@ -8,7 +8,7 @@ import {
   formatRelativeTime,
   recentSessionText,
   summarizeSessions,
-} from "./core.js"
+} from "../src/core.js"
 
 const NOW = 1_700_000_000_000
 

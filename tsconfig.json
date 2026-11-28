@@ -17,5 +17,5 @@
     "jsx": "preserve",
     "jsxImportSource": "@opentui/solid"
   },
-  "include": ["index.ts", "rpc.ts", "tui.ts", "picker.tsx", "picker-ui.test.tsx", "core.js", "dialog-driver.js"]
+  "include": ["src", "test/picker-ui.test.tsx"]
 }

@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createBridge, discoverSessions, openTabsInTui, subscribeTui, validateSessionIDs } from "./core.js"
+import { createBridge, discoverSessions, openTabsInTui, subscribeTui, validateSessionIDs } from "../src/core.js"
 
 const input = { originSessionID: "ses_origin", sessionIDs: ["ses_one", "ses_two"] }
 

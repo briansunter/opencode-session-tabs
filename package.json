@@ -17,8 +17,8 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./index.ts",
-    "./tui": "./tui.ts"
+    ".": "./src/index.ts",
+    "./tui": "./src/tui.ts"
   },
   "scripts": {
     "test": "bun test",
