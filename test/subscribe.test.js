@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { subscribeTui } from "../src/core.js"
+import { subscribeTui } from "../src/tui/subscribe.ts"
 import { openInput as input } from "./helpers/fixtures.js"
 import { fakeTuiHost as host } from "./helpers/tui-host.js"
 

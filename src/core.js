@@ -1,37 +1,7 @@
-import { randomUUID } from "node:crypto"
 import { errorMessage } from "./shared/errors.ts"
 import { formatRelativeTime, recentSessionText } from "./shared/format.ts"
 import { isChildSession, validateSessionIDs } from "./shared/sessions.ts"
-import { openTabsInTui, tabSessionIDs } from "./tui/host.ts"
 import { resolveExistingSessions, validateWorkspaceName } from "./shared/workspaces.ts"
-
-export function subscribeTui(context, rpc) {
-  const clientID = randomUUID()
-  let disposed = false
-  const stop = rpc.events.on("requested", async event => {
-    // An unrelated TUI must never react to another session's requests.
-    const route = context.ui.router.current()
-    const input = event.data
-    if (disposed || !(route.type === "session" && route.sessionID === input.originSessionID) &&
-        !tabSessionIDs(context.ui.tabs).includes(input.originSessionID)) return
-    const options = { location: event.location, signal: AbortSignal.timeout(10000) }
-    try {
-      const result = await rpc.claim({ requestID: input.requestID, clientID }, options)
-      if (!result.claimed || disposed) return
-      let outcome
-      try {
-        outcome = await openTabsInTui(context, input)
-      } catch (error) {
-        outcome = { opened: [], alreadyOpen: [], focused: false, error: errorMessage(error) }
-      }
-      await rpc.complete({ requestID: input.requestID, clientID, ...outcome }, options)
-    } catch {
-      // RPC/source failures must not reject the callback and kill its listener.
-      context.ui.toast.show({ message: "Session-tabs request failed; no success was reported.", variant: "error" })
-    }
-  })
-  return () => { disposed = true; stop() }
-}
 
 // ---------------------------------------------------------------------------
 // Global session discovery. The TUI's data.session.list() cache only holds

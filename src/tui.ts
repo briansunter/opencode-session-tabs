@@ -1,9 +1,11 @@
 import { Plugin } from "@opencode/plugin/tui"
 import type { DialogSelectOptions } from "@opencode/plugin/tui/context"
-import { createPreviewSource, discoverSessions, runWorkspaceManager, subscribeTui } from "./core.js"
+import { createPreviewSource, discoverSessions, runWorkspaceManager } from "./core.js"
 import { runSessionPicker } from "./picker.tsx"
 import { errorMessage } from "./shared/errors.ts"
 import { openTabsInTui } from "./tui/host.ts"
+import { subscribeTui } from "./tui/subscribe.ts"
+import type { TabsRpc } from "./tui/subscribe.ts"
 import { SessionTabs } from "./rpc.ts"
 
 type WorkspaceRecord = {
@@ -22,7 +24,7 @@ function bindFromOption(value: unknown, fallback: string): string | false {
 export default Plugin.define({
   id: "local.session-tabs.tui",
   setup(context) {
-    const stopTabs = subscribeTui(context, context.client.rpc(SessionTabs))
+    const stopTabs = subscribeTui(context, context.client.rpc(SessionTabs) as unknown as TabsRpc)
 
     // Nested dialogs (save-set prompts, workspace confirmations) clear the
     // active dialog and the flow re-shows it immediately. Yield one macrotask
