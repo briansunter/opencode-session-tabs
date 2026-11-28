@@ -8,7 +8,7 @@ import type { OpenTabs, RunOpenTabsResult, Toast } from "./flows.ts"
 
 // ---------------------------------------------------------------------------
 // Saved-set flows: the shared save-name prompt and the workspace manager.
-// The interactive picker lives in picker.tsx; the manager here stays on the
+// The interactive picker lives in tui/picker/; the manager here stays on the
 // promise-based dialog.select API.
 // ---------------------------------------------------------------------------
 

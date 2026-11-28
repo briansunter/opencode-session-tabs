@@ -1,9 +1,7 @@
-# Compiles the plugin's Solid .tsx (src/picker.tsx, test/picker-ui.test.tsx) with the
-# same babel-preset-solid transform the OpenCode TUI host installs for plugin
-# sources (@opentui/solid/preload → bun-plugin-solid). The host loads plugin
-# entrypoints with this transform pre-registered; local `bun test` needs the
-# preload to do the same. Inert everywhere else.
-preload = ["@opentui/solid/preload"]
-
+# Compiles the plugin's Solid .tsx (src/tui/picker/view.tsx and
+# test/picker-ui.test.tsx) with the same babel-preset-solid transform the
+# OpenCode TUI host installs for plugin sources (@opentui/solid/preload →
+# bun-plugin-solid). The host loads plugin entrypoints with this transform
+# pre-registered; local `bun test` needs the preload to do the same.
 [test]
 preload = ["@opentui/solid/preload"]

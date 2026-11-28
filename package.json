@@ -7,6 +7,10 @@
     "type": "git",
     "url": "https://github.com/briansunter/opencode-session-tabs.git"
   },
+  "homepage": "https://github.com/briansunter/opencode-session-tabs#readme",
+  "bugs": {
+    "url": "https://github.com/briansunter/opencode-session-tabs/issues"
+  },
   "keywords": [
     "opencode",
     "opencode-plugin",
@@ -20,9 +24,14 @@
     ".": "./src/index.ts",
     "./tui": "./src/tui.ts"
   },
+  "files": [
+    "src"
+  ],
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "test:coverage": "bun test --coverage",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run typecheck && bun test"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.5.8",
@@ -30,8 +39,8 @@
     "solid-js": ">=1.9.0"
   },
   "devDependencies": {
-    "@opencode/client": "2.0.30",
-    "@opencode/plugin": "2.0.30",
+    "@opencode/client": "2.3.2",
+    "@opencode/plugin": "2.3.2",
     "@opentui/core": ">=0.5.8",
     "@opentui/solid": ">=0.5.8",
     "@types/node": "^26.6.5",

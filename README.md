@@ -1,5 +1,7 @@
 # OpenCode Session Tabs
 
+[![CI](https://github.com/briansunter/opencode-session-tabs/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/briansunter/opencode-session-tabs/actions/workflows/ci.yml)
+
 **Bring your other OpenCode sessions back into view—without restarting their work.**
 
 Three ways to open existing sessions as TUI tabs:
@@ -14,7 +16,7 @@ Uses only documented OpenCode **2.0** plugin APIs: `Plugin.define`, tool transfo
 RPC/events, plugin storage, TUI keymap commands (including modal-scoped dialog layers), the
 promise-based TUI dialogs, and the custom-JSX `ui.dialog.show` surface for the picker. No V1
 hooks, legacy SDK, filesystem IPC, or extra credentials. The JSX picker uses OpenCode's
-host-provided OpenTUI/Solid peers. Tested with OpenCode **2.0.30**.
+host-provided OpenTUI/Solid peers. Tested with OpenCode **2.3.2**.
 Opening a tab never sends a prompt or resumes an agent.
 
 ## Screenshots
@@ -275,14 +277,17 @@ Do not install both a local checkout and the GitHub package at the same time.
 ```sh
 git clone https://github.com/briansunter/opencode-session-tabs.git
 cd opencode-session-tabs
-bun install        # dev-only dependencies (plugin types, OpenTUI peers for module-graph checks)
-bun test           # unit tests + real-UI dialog tests (bunfig.toml preloads the Solid JSX transform)
-bun run typecheck  # tsc --noEmit against @opencode/plugin 2.0.30 types
+bun install        # dev-only dependencies (plugin types, OpenTUI peers)
+bun run check      # typecheck, then unit tests + real-UI dialog tests
+bun test           # tests only
+bun test --coverage
+bun run typecheck  # tsc --noEmit against @opencode/plugin 2.3.2 types
 ```
 
-`bunfig.toml` preloads `@opentui/solid/preload` so `bun test` compiles the plugin's `.tsx`
-with the same `babel-preset-solid` transform the OpenCode TUI host installs for plugin
-sources; the file is inert everywhere else.
+`bunfig.toml` preloads `@opentui/solid/preload` for `bun test`, so the plugin's `.tsx` compiles
+with the same `babel-preset-solid` transform the OpenCode TUI host installs for plugin sources.
+GitHub Actions runs the typecheck and test steps on pushes and pull requests to `master`
+(`.github/workflows/ci.yml`).
 
 To load the checkout, symlink it into OpenCode's plugin directory and reload:
 
@@ -334,11 +339,47 @@ keymap scope the bindings live in.
    async races; loaded preview text also joins the search haystack. The workspaces dialog is
    built from the promise-based `ui.dialog.select` API.
 
-`src/core.js` contains the bridge, tab, workspace, and preview logic; `src/picker.tsx` holds the
-reactive picker controller, its Solid dialog view, and the picker flow. The `test/*.test.js` files
-test the logic against mocked host APIs, and `test/picker-ui.test.tsx` exercises the rendered
-dialog itself through OpenTUI's test renderer. The plugin uses OpenCode's existing authenticated
-connection—no extra service, database, or credential store.
+`test/*.test.js` files mirror the modules under `src/` and test the logic against mocked host
+APIs; `test/picker-ui.test.tsx` exercises the rendered dialog itself through OpenTUI's test
+renderer. The plugin uses OpenCode's existing authenticated connection—no extra service,
+database, or credential store.
+
+### Project layout
+
+```text
+src/
+  index.ts            server entrypoint: bridge, workspace store, RPC handlers, tool
+  tui.ts              TUI entrypoint: request subscriber, keymap commands, RPC client
+  rpc.ts              SessionTabs RPC definition and the tool's input schema
+  shared/             pure helpers used by both entrypoints
+    errors.ts         unknown rejection -> safe single-line message
+    sessions.ts       session ID validation and the child-session predicate
+    format.ts         relative times, summaries, preview text
+    search.ts         multi-term filtering over summaries
+    workspaces.ts     saved-set store, validation, stale-session resolver
+  server/
+    bridge.ts         pending open requests, claim/acknowledge, timeout
+    handlers.ts       RPC method handlers
+    tool.ts           open_session_tabs definition and input resolution
+  tui/
+    host.ts           preload, child-session preflight, tab opening
+    subscribe.ts      request routing and acknowledgement
+    discovery.ts      global cursor-paginated session list
+    preview.ts        race-safe preview loader and cache-first source
+    flows.ts          tab-open toast reporting
+    workspaces.ts     save prompt and workspace manager
+    dialog.ts         macrotask-yielding dialog wrapper
+    exclusive.ts      one interactive flow at a time
+    commands.ts       keymap command definitions
+    picker/           controller, key commands, Solid view, dialog flow
+test/
+  *.test.js           module tests against mocked host APIs
+  picker-ui.test.tsx  real dialog rendering through OpenTUI's test renderer
+  helpers/            fixtures, fake dialog, fake TUI host
+```
+
+Each source module has one obvious test file, so a behavior change touches one test file and
+the module it exercises.
 
 ## Advanced: HTTP API
 
