@@ -347,6 +347,8 @@ database, or credential store.
 ### Project layout
 
 ```text
+index.ts              root shim for symlinked checkouts (re-exports src/index.ts)
+tui.ts                root shim for symlinked checkouts (re-exports src/tui.ts)
 src/
   index.ts            server entrypoint: bridge, workspace store, RPC handlers, tool
   tui.ts              TUI entrypoint: request subscriber, keymap commands, RPC client

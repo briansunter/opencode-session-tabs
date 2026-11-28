@@ -11,3 +11,10 @@ test("server and TUI entrypoints define their plugin ids", async () => {
   assert.equal(typeof server.setup, "function")
   assert.equal(typeof tui.setup, "function")
 })
+
+test("root entrypoint shims resolve to the src entrypoints", async () => {
+  const server = (await import("../src/index.ts")).default
+  const tui = (await import("../src/tui.ts")).default
+  assert.equal((await import("../index.ts")).default, server)
+  assert.equal((await import("../tui.ts")).default, tui)
+})

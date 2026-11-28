@@ -25,7 +25,9 @@
     "./tui": "./src/tui.ts"
   },
   "files": [
-    "src"
+    "src",
+    "index.ts",
+    "tui.ts"
   ],
   "scripts": {
     "test": "bun test",
