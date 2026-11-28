@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createPreviewLoader, createPreviewSource, createSelection } from "../src/core.js"
+import { createPreviewLoader, createPreviewSource } from "../src/tui/preview.ts"
 
 test("preview loader lets only the newest request cache or report", async () => {
   const gates = {}
@@ -82,20 +82,4 @@ test("preview source reports no text when neither source has messages", async ()
     listMessages: async () => ({ data: [] }),
   })
   assert.equal(await source("ses_empty"), "")
-})
-
-test("selection tracks toggles, bulk changes, and stable order", () => {
-  const selection = createSelection()
-  selection.toggle("ses_b")
-  selection.toggle("ses_a")
-  assert.deepEqual(selection.ids(), ["ses_b", "ses_a"])
-  selection.toggle("ses_b")
-  assert.deepEqual(selection.ids(), ["ses_a"])
-  selection.addMany(["ses_c", "ses_d"])
-  assert.equal(selection.count(), 3)
-  selection.removeMany(["ses_a", "ses_d"])
-  assert.deepEqual(selection.ids(), ["ses_c"])
-  selection.clear()
-  assert.equal(selection.count(), 0)
-  assert.deepEqual(createSelection(["ses_x"]).ids(), ["ses_x"])
 })

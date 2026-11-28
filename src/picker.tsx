@@ -25,10 +25,11 @@ import type {
   KeymapLayer,
 } from "@opencode/plugin/tui/context"
 import { batch, createEffect, createMemo, createRoot, createSignal, For, Show, untrack } from "solid-js"
-import { createPreviewLoader, promptAndSaveWorkspace, runOpenTabs } from "./core.js"
+import { promptAndSaveWorkspace, runOpenTabs } from "./core.js"
 import { errorMessage } from "./shared/errors.ts"
 import { singleLine, summarizeSessions } from "./shared/format.ts"
 import { filterSessions } from "./shared/search.ts"
+import { createPreviewLoader } from "./tui/preview.ts"
 import type { SessionLike } from "./shared/sessions.ts"
 
 // ---------------------------------------------------------------------------
