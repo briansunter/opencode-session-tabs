@@ -68,3 +68,37 @@ test("the acknowledgement gets its own deadline, independent of the claim's", as
   assert.notEqual(completions[0].signal, claims[0].signal)
   assert.equal(completions[0].signal.aborted, false)
 })
+
+test("a TUI unloaded mid-claim releases the request with an error instead of stalling it", async () => {
+  const h = host()
+  let listener, dispose
+  const completions = []
+  const rpc = {
+    events: { on: (name, fn) => { listener = fn; return () => {} } },
+    claim: async () => { dispose(); return { claimed: true } },
+    complete: async data => { completions.push(data) },
+  }
+  dispose = subscribeTui(h.context, rpc)
+  await listener({ location: { directory: "/project/origin" }, data: { ...input, requestID: "req1", focus: false } })
+  assert.equal(completions.length, 1)
+  assert.deepEqual(completions[0].opened, [])
+  assert.match(completions[0].error, /unloaded/)
+  assert.deepEqual(h.ids, ["ses_origin"], "no tabs opened")
+})
+
+test("a routing failure is reported, never rejected out of the listener", async () => {
+  const h = host()
+  h.context.ui.router.current = () => { throw new Error("router torn down") }
+  let listener
+  const toasts = []
+  h.context.ui.toast = { show: options => toasts.push(options) }
+  const rpc = {
+    events: { on: (name, fn) => { listener = fn; return () => {} } },
+    claim: async () => ({ claimed: true }),
+    complete: async () => {},
+  }
+  subscribeTui(h.context, rpc)
+  await listener({ location: {}, data: { ...input, requestID: "req1", focus: false } })
+  assert.equal(toasts.length, 1)
+  assert.equal(toasts[0].variant, "error")
+})
