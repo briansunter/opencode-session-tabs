@@ -59,7 +59,7 @@ export type WorkspaceStore = {
   list(): Promise<WorkspaceRecord[]>
   get(name: unknown): Promise<WorkspaceRecord | undefined>
   save(input: { name: unknown; sessionIDs: unknown }, options?: { signal?: AbortSignal }): Promise<WorkspaceRecord>
-  remove(input: { name: unknown }): Promise<{ removed: boolean }>
+  remove(input: { name: unknown }, options?: { signal?: AbortSignal }): Promise<{ removed: boolean }>
 }
 
 export function validateWorkspaceName(name: unknown): string {
@@ -112,15 +112,20 @@ export function createWorkspaceStore({
     return normalizeWorkspaceCollection(map)
   }
   async function persist(list: readonly WorkspaceRecord[]): Promise<void> {
-    // Null prototype: a set named "__proto__" must be an own key, not a
-    // prototype assignment that silently drops it on write.
-    const map: WorkspaceCollection["workspaces"] = Object.create(null)
+    const map: WorkspaceCollection["workspaces"] = {}
     for (const workspace of list) {
-      map[workspace.name] = {
-        sessionIDs: workspace.sessionIDs,
-        createdAt: workspace.createdAt,
-        updatedAt: workspace.updatedAt,
-      }
+      // defineProperty, not assignment: a set named "__proto__" must become an
+      // own key rather than a prototype assignment that is dropped on write.
+      Object.defineProperty(map, workspace.name, {
+        value: {
+          sessionIDs: workspace.sessionIDs,
+          createdAt: workspace.createdAt,
+          updatedAt: workspace.updatedAt,
+        },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
     }
     await write({ workspaces: map })
   }
@@ -160,9 +165,12 @@ export function createWorkspaceStore({
         return record
       })
     },
-    async remove({ name }) {
+    async remove({ name }, { signal } = {}) {
       const clean = validateWorkspaceName(name)
+      signal?.throwIfAborted()
       return lock(async () => {
+        // A delete the caller gave up on while queued must not happen later.
+        signal?.throwIfAborted()
         const list = await collection()
         if (!list.some(workspace => workspace.name === clean)) return { removed: false }
         await persist(list.filter(workspace => workspace.name !== clean))

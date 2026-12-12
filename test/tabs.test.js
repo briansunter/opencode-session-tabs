@@ -101,3 +101,11 @@ test("an uncached session lookup is not treated as a child", async () => {
   const result = await openTabsInTui(h.context, { sessionIDs: ["ses_one"] })
   assert.deepEqual(result, { opened: ["ses_one"], alreadyOpen: [], focused: false })
 })
+
+test("a stalled session preload times out before any tab opens", async () => {
+  const h = host()
+  h.context.data.session.sync = () => new Promise(() => {})
+  const outcome = openTabsInTui(h.context, input, { preloadTimeoutMs: 10 })
+  await assert.rejects(outcome, /Timed out loading the sessions.*No tabs were opened/)
+  assert.deepEqual(h.ids, ["ses_origin"])
+})

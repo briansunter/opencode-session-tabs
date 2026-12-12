@@ -138,7 +138,8 @@ export async function runWorkspaceManager({
     try {
       return await resolveExistingSessions({ get: getSession, sessionIDs: set.sessionIDs })
     } catch (error) {
-      const message = `Could not check the sessions in set "${set.name}": ${errorMessage(error)} Nothing was changed.`
+      const reason = errorMessage(error).replace(/[.!?]+$/, "")
+      const message = `Could not check the sessions in set "${set.name}": ${reason}. Nothing was changed.`
       toast({ message, variant: "error" })
       return { error: message }
     }

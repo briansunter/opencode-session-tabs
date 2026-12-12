@@ -178,3 +178,19 @@ test("a save cancelled while queued behind another write never writes", async ()
   await assert.rejects(queued)
   assert.equal(memory.snapshot(), undefined)
 })
+
+test("a remove cancelled while queued behind another write never deletes", async () => {
+  const lock = createWorkspaceLock()
+  const memory = memoryStorage({ workspaces: { review: { sessionIDs: ["ses_a"], createdAt: 1, updatedAt: 1 } } })
+  const store = createWorkspaceStore({ read: memory.read, write: memory.write, exists: async () => true, lock })
+  let release
+  const blocker = lock(() => new Promise(resolve => { release = resolve }))
+  const controller = new AbortController()
+  const queued = store.remove({ name: "review" }, { signal: controller.signal })
+  await settle(1)
+  controller.abort()
+  release()
+  await blocker
+  await assert.rejects(queued)
+  assert.deepEqual((await store.list()).map(set => set.name), ["review"])
+})

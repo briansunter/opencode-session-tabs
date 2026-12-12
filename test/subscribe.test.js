@@ -102,3 +102,19 @@ test("a routing failure is reported, never rejected out of the listener", async 
   assert.equal(toasts.length, 1)
   assert.equal(toasts[0].variant, "error")
 })
+
+test("failures after unload never touch the torn-down toast surface", async () => {
+  const h = host()
+  let listener, dispose
+  h.context.ui.toast = { show: () => { throw new Error("toast surface gone") } }
+  const rpc = {
+    events: { on: (name, fn) => { listener = fn; return () => {} } },
+    claim: async () => { dispose(); return { claimed: true } },
+    complete: async () => { throw new Error("server reloading") },
+  }
+  dispose = subscribeTui(h.context, rpc)
+  await listener({ location: {}, data: { ...input, requestID: "req1", focus: false } }) // must not reject
+  // And an event delivered after unload is ignored outright.
+  h.context.ui.router.current = () => { throw new Error("router torn down") }
+  await listener({ location: {}, data: { ...input, requestID: "req2", focus: false } })
+})

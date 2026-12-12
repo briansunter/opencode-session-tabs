@@ -17,7 +17,7 @@ export type ServerRpcHandlers = {
   complete(input: unknown): Promise<{ readonly accepted: boolean }>
   workspaceList(): Promise<{ readonly workspaces: WorkspaceRecord[] }>
   workspaceSave(input: unknown, context: RpcCallContext): Promise<WorkspaceRecord>
-  workspaceRemove(input: unknown): Promise<{ readonly removed: boolean }>
+  workspaceRemove(input: unknown, context: RpcCallContext): Promise<{ readonly removed: boolean }>
 }
 
 export function createRpcHandlers({ bridge, workspaces }: {
@@ -31,6 +31,6 @@ export function createRpcHandlers({ bridge, workspaces }: {
     workspaceList: async () => ({ workspaces: await workspaces.list() }),
     workspaceSave: async (input, context) =>
       workspaces.save(input as { name: string; sessionIDs: string[] }, { signal: context.signal }),
-    workspaceRemove: async input => workspaces.remove(input as { name: string }),
+    workspaceRemove: async (input, context) => workspaces.remove(input as { name: string }, { signal: context?.signal }),
   }
 }

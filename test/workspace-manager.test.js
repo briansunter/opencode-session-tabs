@@ -378,7 +378,7 @@ test("a transient lookup failure never offers to prune or delete a set", async (
   assert.equal(reopened.kind, "select", "no prune/delete confirmation is shown")
   assert.deepEqual(saved, [])
   assert.deepEqual(removed, [])
-  assert.match(toasts.at(-1).message, /Could not check the sessions in set "review": fetch failed Nothing was changed\./)
+  assert.match(toasts.at(-1).message, /Could not check the sessions in set "review": fetch failed\. Nothing was changed\./)
   assert.equal(toasts.at(-1).variant, "error")
   driver.escape()
   await done

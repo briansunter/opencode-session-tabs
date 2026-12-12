@@ -35,6 +35,7 @@ export function subscribeTui(context: Context, rpc: TabsRpc): () => void {
   let disposed = false
   const stop = rpc.events.on("requested", async event => {
     const input = event.data
+    if (disposed) return
     try {
       // An unrelated TUI must never react to another session's requests.
       // Inside the try: a throw here must not reject the callback either.
@@ -65,8 +66,14 @@ export function subscribeTui(context: Context, rpc: TabsRpc): () => void {
         { location: event.location, signal: AbortSignal.timeout(10000) },
       )
     } catch {
-      // RPC/source failures must not reject the callback and kill its listener.
-      context.ui.toast.show({ message: "Session-tabs request failed; no success was reported.", variant: "error" })
+      // RPC/source failures must not reject the callback and kill its listener,
+      // and neither may a toast on a host that is tearing down.
+      if (disposed) return
+      try {
+        context.ui.toast.show({ message: "Session-tabs request failed; no success was reported.", variant: "error" })
+      } catch {
+        // Nothing left to report to.
+      }
     }
   })
   return () => { disposed = true; stop() }

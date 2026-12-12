@@ -14,6 +14,9 @@ export type OpenTabsOutcome = {
   readonly error?: string
 }
 
+/** Preload deadline: nothing is opened yet, so failing here is always safe. */
+export const PRELOAD_TIMEOUT_MS = 15000
+
 export function tabSessionIDs(tabs: Pick<Context["ui"]["tabs"], "list">): string[] {
   return tabs.list().map(tab => tab.sessionID)
 }
@@ -39,12 +42,28 @@ function rejectChildSessions(context: Context, ids: readonly string[]): void {
 export async function openTabsInTui(
   context: Context,
   input: { readonly sessionIDs: string[]; readonly focus?: boolean },
+  { preloadTimeoutMs = PRELOAD_TIMEOUT_MS }: { readonly preloadTimeoutMs?: number } = {},
 ): Promise<OpenTabsOutcome> {
   const ids = validateSessionIDs(input.sessionIDs)
   const tabs = context.ui.tabs
   if (!tabs.enabled()) throw new Error("Session tabs are disabled. Enable them in OpenCode settings first.")
   // Preload all sessions before opening anything, including cross-project sessions.
-  await Promise.all(ids.map(id => context.data.session.sync(id)))
+  // Bounded so a stalled server cannot hold the caller (and the TUI's
+  // one-flow-at-a-time guard) forever.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      Promise.all(ids.map(id => context.data.session.sync(id))),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Timed out loading the sessions after ${Math.round(preloadTimeoutMs / 1000)}s. No tabs were opened.`)),
+          preloadTimeoutMs,
+        )
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
   // Children are not tabs: reject them after the preload (which fills the
   // cache the getter reads) but before any tab is opened.
   rejectChildSessions(context, ids)

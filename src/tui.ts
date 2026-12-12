@@ -47,7 +47,8 @@ export default Plugin.define({
     const loadPreviewText = createPreviewSource({
       sync: (sessionID: string) => context.data.session.message.sync(sessionID),
       cached: (sessionID: string) => context.data.session.message.list(sessionID),
-      listMessages: (sessionID: string) => context.client.message.list({ sessionID }),
+      listMessages: (sessionID: string) =>
+        context.client.message.list({ sessionID }, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
     })
 
     const tabsEnabled = () => context.ui.tabs.enabled()
