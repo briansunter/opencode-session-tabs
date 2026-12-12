@@ -152,3 +152,29 @@ test("lookup failures during save surface as themselves, not as missing sessions
   })
   assert.equal(memory.snapshot(), undefined, "nothing is persisted on failure")
 })
+
+test("a set named __proto__ is stored as an own key, not dropped", async () => {
+  const { store, memory } = storeDeps()
+  await store.save({ name: "__proto__", sessionIDs: ["ses_a"] })
+  const roundTrip = JSON.parse(JSON.stringify(memory.snapshot()))
+  assert.deepEqual(Object.keys(roundTrip.workspaces), ["__proto__"])
+  const reread = createWorkspaceStore({ read: async () => roundTrip, write: async () => {}, exists: async () => true })
+  assert.deepEqual((await reread.list()).map(set => set.name), ["__proto__"])
+})
+
+test("a save cancelled while queued behind another write never writes", async () => {
+  const lock = createWorkspaceLock()
+  const memory = memoryStorage()
+  const deps = { read: memory.read, write: memory.write, exists: async () => true, lock }
+  const store = createWorkspaceStore(deps)
+  let release
+  const blocker = lock(() => new Promise(resolve => { release = resolve }))
+  const controller = new AbortController()
+  const queued = store.save({ name: "late", sessionIDs: ["ses_a"] }, { signal: controller.signal })
+  await settle(1)
+  controller.abort()
+  release()
+  await blocker
+  await assert.rejects(queued)
+  assert.equal(memory.snapshot(), undefined)
+})

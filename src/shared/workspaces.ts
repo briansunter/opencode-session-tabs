@@ -112,7 +112,9 @@ export function createWorkspaceStore({
     return normalizeWorkspaceCollection(map)
   }
   async function persist(list: readonly WorkspaceRecord[]): Promise<void> {
-    const map: WorkspaceCollection["workspaces"] = {}
+    // Null prototype: a set named "__proto__" must be an own key, not a
+    // prototype assignment that silently drops it on write.
+    const map: WorkspaceCollection["workspaces"] = Object.create(null)
     for (const workspace of list) {
       map[workspace.name] = {
         sessionIDs: workspace.sessionIDs,
@@ -144,6 +146,8 @@ export function createWorkspaceStore({
       }
       signal?.throwIfAborted()
       return lock(async () => {
+        // A request cancelled while queued behind another write must not write.
+        signal?.throwIfAborted()
         const list = await collection()
         const previous = list.find(workspace => workspace.name === clean)
         const record: WorkspaceRecord = {
