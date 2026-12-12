@@ -42,7 +42,10 @@ export type CompleteInput = ClaimInput & {
 export type BridgeDeps = {
   getSession(sessionID: string, signal?: AbortSignal): Promise<unknown>
   emit(data: RequestedEvent): void | Promise<void>
+  /** How long an unclaimed request waits for a TUI to claim it. */
   timeoutMs?: number
+  /** How long a claimed request may take to open its tabs, from the claim. */
+  claimedTimeoutMs?: number
 }
 
 export type Bridge = {
@@ -55,10 +58,12 @@ export type Bridge = {
 type PendingRequest = {
   readonly sessionIDs: string[]
   finish(error?: Error, value?: OpenTabsResult): void
+  /** Restarts the deadline; used once a TUI has claimed the batch. */
+  rearm(ms: number): void
   clientID: string | undefined
 }
 
-export function createBridge({ getSession, emit, timeoutMs = 10000 }: BridgeDeps): Bridge {
+export function createBridge({ getSession, emit, timeoutMs = 10000, claimedTimeoutMs = 30000 }: BridgeDeps): Bridge {
   const pending = new Map<string, PendingRequest>()
   let disposed = false
 
@@ -89,9 +94,7 @@ export function createBridge({ getSession, emit, timeoutMs = 10000 }: BridgeDeps
         else resolve(value as OpenTabsResult)
       }
       const abort = () => finish(new Error("Tab-opening request cancelled; any tabs already opened are left intact."))
-      pending.set(requestID, { sessionIDs, finish, clientID: undefined })
-      signal?.addEventListener("abort", abort, { once: true })
-      timer = setTimeout(() => finish(new Error(
+      const expire = () => finish(new Error(
         pending.get(requestID)?.clientID
           // A TUI claimed the batch but did not acknowledge it in time: it was
           // reached, so the load/keep-open advice would be misleading.
@@ -99,7 +102,14 @@ export function createBridge({ getSession, emit, timeoutMs = 10000 }: BridgeDeps
             "retrying the same IDs is safe and skips tabs that are already open."
           : "No TUI confirmation received. Load this plugin in the TUI and keep the originating session open. " +
             "The request has expired; any tabs already opened are left intact."
-      )), timeoutMs)
+      ))
+      const rearm = (ms: number) => {
+        clearTimeout(timer)
+        timer = setTimeout(expire, ms)
+      }
+      pending.set(requestID, { sessionIDs, finish, rearm, clientID: undefined })
+      signal?.addEventListener("abort", abort, { once: true })
+      timer = setTimeout(expire, timeoutMs)
       Promise.resolve().then(() => emit({
         requestID,
         originSessionID: input.originSessionID,
@@ -115,6 +125,9 @@ export function createBridge({ getSession, emit, timeoutMs = 10000 }: BridgeDeps
       const request = pending.get(requestID)
       if (!request || request.clientID) return { claimed: false }
       request.clientID = clientID
+      // The claiming TUI now preloads and opens up to 20 tabs, which can take
+      // longer than discovery did: give it a fresh, longer deadline.
+      request.rearm(claimedTimeoutMs)
       return { claimed: true }
     },
     complete({ requestID, clientID, opened, alreadyOpen, focused, error }) {

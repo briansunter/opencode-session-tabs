@@ -40,12 +40,31 @@ test("a claimed request that times out says the TUI was reached, not that it is 
     getSession: async () => {},
     emit: data => { bridge.claim({ requestID: data.requestID, clientID: "a" }) },
     timeoutMs: 10,
+    claimedTimeoutMs: 10,
   })
   await assert.rejects(bridge.open(input), error => {
     assert.match(error.message, /A TUI accepted the request but did not confirm it in time/)
     assert.doesNotMatch(error.message, /No TUI confirmation/)
     return true
   })
+})
+
+test("a claim restarts the deadline so a slow TUI can still acknowledge", async () => {
+  // Regression: the unclaimed deadline kept running after a claim, so a TUI
+  // still opening a large cross-project batch always lost the race.
+  const bridge = createBridge({
+    getSession: async () => {},
+    emit: data => {
+      setTimeout(() => bridge.claim({ requestID: data.requestID, clientID: "a" }), 15)
+      setTimeout(() => bridge.complete({
+        requestID: data.requestID, clientID: "a", opened: data.sessionIDs, alreadyOpen: [], focused: false,
+      }), 45)
+    },
+    timeoutMs: 30,
+    claimedTimeoutMs: 100,
+  })
+  const result = await bridge.open(input)
+  assert.deepEqual(result.opened, input.sessionIDs)
 })
 
 test("cancellation and plugin cleanup expire pending requests", async () => {

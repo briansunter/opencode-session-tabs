@@ -44,7 +44,7 @@ export async function openTabsInTui(
   const tabs = context.ui.tabs
   if (!tabs.enabled()) throw new Error("Session tabs are disabled. Enable them in OpenCode settings first.")
   // Preload all sessions before opening anything, including cross-project sessions.
-  for (const id of ids) await context.data.session.sync(id)
+  await Promise.all(ids.map(id => context.data.session.sync(id)))
   // Children are not tabs: reject them after the preload (which fills the
   // cache the getter reads) but before any tab is opened.
   rejectChildSessions(context, ids)
