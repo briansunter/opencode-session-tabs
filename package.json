@@ -1,6 +1,6 @@
 {
   "name": "opencode-session-tabs",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "OpenCode 2.0 session tabs: an agent tool, a batch-open session picker with a persistent search, inline previews, and saved session sets (workspaces) for the TUI.",
   "license": "MIT",
   "repository": {

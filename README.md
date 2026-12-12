@@ -64,12 +64,14 @@ In an OpenCode TUI, press **`<leader>p`** (the default leader is `ctrl+x`, so `c
   tabs of their own — they live inside their parent session's tab, so you open the parent instead.
 - **Enter** or **`ctrl+t`** toggles the highlighted session into your selection (`✓`).
 - **`ctrl+a`** selects/clears everything matching the current search. A batch opens or saves at most
-  20 sessions; with more selected, `ctrl+o`/`ctrl+f`/`ctrl+s` warn and keep the picker open so you
-  can deselect some.
+  20 sessions, the same cap as `open_session_tabs` (more tabs at once are not usable); with more
+  selected, `ctrl+o`/`ctrl+f`/`ctrl+s` warn and keep the picker open so you can deselect some and
+  open or save the rest as a second batch or set.
 - **`ctrl+r`** toggles an inline preview of the highlighted session under the search field:
   title, directory, recency, and the last user prompt and assistant reply. The search box,
   query, selection, and highlight all stay in place while the preview is open; **Escape** closes
-  the preview first, and a second Escape closes the picker.
+  the preview first, and a second Escape closes the picker. If the preview cannot be loaded it
+  says so (`Could not load preview: …`) rather than showing an empty session; `ctrl+r` twice retries.
 - **`ctrl+o`** opens the selection as **background tabs**; focus stays where it is.
   With nothing selected, it opens just the highlighted session.
 - **`ctrl+f`** opens the selection **and focuses the last tab** — focusing is always explicit.
@@ -93,7 +95,8 @@ Press **`<leader>k`** (or `/workspaces`) for the **Session workspaces** dialog:
 
 Sets are stored in OpenCode plugin storage on the server and validated on every read: corrupt
 entries are skipped, names are trimmed and bounded, and saving refuses IDs that no longer exist.
-Opening a set with missing sessions asks before skipping them. Only a session the server reports as
+Opening a set with missing sessions asks before skipping them; backing out returns to the list so
+you can prune or delete the set there. Only a session the server reports as
 not found counts as missing: if a lookup fails for another reason (timeout, lost connection), opening
 or pruning the set stops with an error and changes nothing. Saves and deletes are serialized, so two
 TUIs (or the agent tool) writing sets at the same time never drop each other's changes. The agent
@@ -299,6 +302,10 @@ bun run typecheck  # tsc --noEmit against @opencode/plugin 2.3.2 types
 with the same `babel-preset-solid` transform the OpenCode TUI host installs for plugin sources.
 GitHub Actions runs the typecheck and test steps on pushes and pull requests to `master`
 (`.github/workflows/ci.yml`).
+
+Releasing: bump `version` in `package.json`, push `master` once CI is green, then tag it `vX.Y.Z`
+and publish a GitHub release (`gh release create vX.Y.Z --notes …`). Installs from master are
+unaffected; the tag lets users pin `github:briansunter/opencode-session-tabs#vX.Y.Z`.
 
 To load the checkout, symlink it into OpenCode's plugin directory and reload:
 
