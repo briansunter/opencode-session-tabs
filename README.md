@@ -63,7 +63,9 @@ In an OpenCode TUI, press **`<leader>p`** (the default leader is `ctrl+x`, so `c
 - The list is **top-level conversations only**. Child/subagent sessions never appear: they are not
   tabs of their own — they live inside their parent session's tab, so you open the parent instead.
 - **Enter** or **`ctrl+t`** toggles the highlighted session into your selection (`✓`).
-- **`ctrl+a`** selects/clears everything matching the current search.
+- **`ctrl+a`** selects/clears everything matching the current search. A batch opens or saves at most
+  20 sessions; with more selected, `ctrl+o`/`ctrl+f`/`ctrl+s` warn and keep the picker open so you
+  can deselect some.
 - **`ctrl+r`** toggles an inline preview of the highlighted session under the search field:
   title, directory, recency, and the last user prompt and assistant reply. The search box,
   query, selection, and highlight all stay in place while the preview is open; **Escape** closes
@@ -91,7 +93,11 @@ Press **`<leader>k`** (or `/workspaces`) for the **Session workspaces** dialog:
 
 Sets are stored in OpenCode plugin storage on the server and validated on every read: corrupt
 entries are skipped, names are trimmed and bounded, and saving refuses IDs that no longer exist.
-Opening a set with missing sessions asks before skipping them. The agent tool can open them too:
+Opening a set with missing sessions asks before skipping them. Only a session the server reports as
+not found counts as missing: if a lookup fails for another reason (timeout, lost connection), opening
+or pruning the set stops with an error and changes nothing. Saves and deletes are serialized, so two
+TUIs (or the agent tool) writing sets at the same time never drop each other's changes. The agent
+tool can open them too:
 
 > Use open_session_tabs with workspace "review" to open my saved review set.
 
@@ -253,6 +259,9 @@ Repeated calls do not create duplicate tabs.
 | Session ID is invalid or not found | Copy the full ID from `opencode session list --max-count 20 --format json`. The session must exist on the connected server. |
 | “… is a child session. Open parent … instead” | You asked for a child/subagent session. Child sessions appear inside their parent's tab, so open the parent ID named in the message instead. Nothing was opened; saved sets are never rewritten automatically. |
 | “OpenCode did not retain tab …” | Some tabs may have opened. Let the TUI finish loading, then retry the same IDs; existing tabs are skipped. |
+| “Could not check the sessions in set …” | A session lookup failed for a reason other than “not found” (for example a timeout or a lost connection), so nothing was opened, skipped, or pruned. Check the connection and try again. |
+| “Open/Save at most 20 sessions at a time” | Deselect sessions in the picker (Enter or `ctrl+t`) until 20 or fewer are selected. |
+| “A TUI accepted the request but did not confirm it in time” | The TUI was reached but took too long to open the tabs. Some may have opened; retrying the same IDs is safe. |
 | A saved set contains missing sessions | Open it and answer the prompt to skip them, or press `ctrl+r` in the workspaces dialog to prune the set. |
 | Plugin was unloaded during a call | A reload interrupted the request. Wait for reload to finish, then retry. |
 
@@ -304,7 +313,9 @@ Tests cover validation, duplicate handling, background/focused tabs, delayed TUI
 updates, routing, acknowledgements, timeouts, cancellation, partial failures,
 child/subagent session exclusion (discovery filtering and the pre-open
 rejection, including mixed root/child batches and saved sets), workspace
-save/list/remove/prune with corrupt data, stale-session partitioning,
+save/list/remove/prune with corrupt data, serialized concurrent writes, stale-session partitioning
+(only a definite not-found is stale; transient lookup failures change nothing), the 20-session
+picker limit,
 relative-time and preview-text formatting, search filtering, race-safe preview
 loading with cross-location fallbacks, global paginated session discovery
 (cursor chaining, caps, dedupe, truncation, roots-only filtering), and every
