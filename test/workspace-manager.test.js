@@ -444,7 +444,7 @@ test("saving more than 20 open tabs warns instead of walking through a doomed pr
   assert.equal(reopened.kind, "select")
   assert.equal(driver.prompts.length, 0)
   assert.deepEqual(saved, [])
-  assert.match(toasts.at(-1).message, /21 sessions is over the limit of 20: the same cap as open_session_tabs, because more tabs than that at once are not usable\. Split your open tabs into two sets/)
+  assert.match(toasts.at(-1).message, /21 selected; the limit is 20, as in open_session_tabs \(more tabs at once are not usable\)\. Split them into two sets/)
   driver.escape()
   await done
 })

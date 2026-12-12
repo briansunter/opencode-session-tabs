@@ -83,9 +83,8 @@ export function SessionPickerDialog(props: {
     c.highlightedId()
     c.rows()
     // Closing a preview remounts the list at offset 0: scroll back to the
-    // highlighted row.
-    c.previewOpen()
-    scheduleScroll()
+    // highlighted row. (Opening one hides the list; nothing to scroll.)
+    if (!c.previewOpen()) scheduleScroll()
   })
 
   const listHeight = createMemo(() => {

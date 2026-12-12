@@ -23,9 +23,10 @@ export function createPreviewLoader({ load }: { readonly load: (sessionID: strin
       return cache.get(sessionID)
     },
     async load(sessionID) {
+      // Every load, cached or not, supersedes the ones before it.
+      const token = ++generation
       const cached = cache.get(sessionID)
       if (cached !== undefined) return cached
-      const token = ++generation
       let text: string
       try {
         text = await load(sessionID)

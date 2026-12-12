@@ -75,10 +75,9 @@ export type PickerController = {
 
 /** What to do with an oversized picker selection, per action. */
 export function limitRemedy(action: "open" | "save"): string {
-  const deselect = "Deselect some with Enter or ctrl+t (ctrl+a clears the shown rows)"
   return action === "save"
-    ? `Split them into two sets: ${deselect}, save, then select the rest and save again.`
-    : `${deselect}, then open the rest as a second batch.`
+    ? "Split it into two sets: deselect some (Enter/ctrl+t), save, then save the rest."
+    : "Deselect some (Enter/ctrl+t), then open the rest as a second batch."
 }
 
 export function createSessionPickerController(options: PickerControllerOptions): PickerController {

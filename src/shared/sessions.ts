@@ -12,7 +12,7 @@ export const MAX_TAB_SESSIONS = 20
  * it in the TUI. `count` is how many sessions the user tried to use.
  */
 export function sessionLimitMessage(count: number, remedy: string): string {
-  return `${count} sessions is over the limit of ${MAX_TAB_SESSIONS}: the same cap as open_session_tabs, because more tabs than that at once are not usable. ${remedy}`
+  return `${count} selected; the limit is ${MAX_TAB_SESSIONS}, as in open_session_tabs (more tabs at once are not usable). ${remedy}`
 }
 
 /**

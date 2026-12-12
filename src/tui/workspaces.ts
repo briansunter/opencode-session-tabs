@@ -235,7 +235,7 @@ export async function runWorkspaceManager({
       toast({
         message: sessionLimitMessage(
           ids.length,
-          "Split your open tabs into two sets: in the session picker (ctrl+p), select up to 20 and save with ctrl+s, then save the rest the same way.",
+          `Split them into two sets from the session picker: select up to ${MAX_TAB_SESSIONS}, ctrl+s, then the rest.`,
         ),
         variant: "warning",
       })

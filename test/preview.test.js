@@ -50,6 +50,20 @@ test("a superseded load that fails resolves null instead of rejecting", async ()
   assert.equal(await second, "ok")
 })
 
+test("a cached load supersedes an in-flight one, which then resolves null even if it fails", async () => {
+  const gates = {}
+  const loader = createPreviewLoader({
+    load: id => new Promise((resolve, reject) => { gates[id] = { resolve, reject } }),
+  })
+  const warm = loader.load("ses_b")
+  gates.ses_b.resolve("cached text")
+  assert.equal(await warm, "cached text")
+  const inFlight = loader.load("ses_a")
+  assert.equal(await loader.load("ses_b"), "cached text") // served from cache
+  gates.ses_a.reject(new Error("late failure"))
+  assert.equal(await inFlight, null, "the superseded load neither rejects nor reports")
+})
+
 test("preview source prefers the data cache and only falls back to the client when it holds nothing", async () => {
   const calls = { sync: [], client: [] }
   const cachedMessages = [
