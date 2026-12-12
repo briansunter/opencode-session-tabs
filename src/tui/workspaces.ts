@@ -1,7 +1,7 @@
 import type { Dialog } from "@opencode/plugin/tui/context"
 import { errorMessage } from "../shared/errors.ts"
 import { formatRelativeTime } from "../shared/format.ts"
-import { MAX_TAB_SESSIONS } from "../shared/sessions.ts"
+import { MAX_TAB_SESSIONS, sessionLimitMessage } from "../shared/sessions.ts"
 import { resolveExistingSessions, validateWorkspaceName } from "../shared/workspaces.ts"
 import type { WorkspaceRecord } from "../shared/workspaces.ts"
 import { runOpenTabs } from "./flows.ts"
@@ -98,6 +98,9 @@ export type WorkspaceFlowResult =
   | { readonly status: "cancelled" }
   | { readonly status: "error"; readonly message: string }
 
+// Internal: the user dismissed a stale-set prompt; show the list again.
+type BackToList = { readonly status: "back" }
+
 // ---------------------------------------------------------------------------
 // Workspace manager: open, prune, delete, and save sets of sessions. Enter
 // opens the highlighted set in background tabs; ctrl+f focuses the last tab.
@@ -145,7 +148,7 @@ export async function runWorkspaceManager({
     }
   }
 
-  const openSetWith = async (set: WorkspaceRecord, focus: boolean): Promise<WorkspaceFlowResult> => {
+  const openSetWith = async (set: WorkspaceRecord, focus: boolean): Promise<WorkspaceFlowResult | BackToList> => {
     const checked = await checkSet(set)
     if ("error" in checked) return { status: "error", message: checked.error }
     const { existing, stale } = checked
@@ -155,14 +158,15 @@ export async function runWorkspaceManager({
         title: `Set "${set.name}" is stale`,
         message: `Every saved session no longer exists:\n${stale.join(", ")}\n\nPrune (ctrl+r) or delete (ctrl+d) the set instead.`,
       })
-      return { status: "cancelled" }
+      // Back to the list, where the suggested ctrl+r / ctrl+d actually work.
+      return { status: "back" }
     }
     const proceed = await dialog.confirm({
       title: "Stale sessions in set",
       message: `${stale.length} saved session(s) no longer exist and will be skipped:\n${stale.join(", ")}\n\nOpen the remaining ${existing.length}?`,
       label: { confirm: `Open ${existing.length}`, cancel: "Back" },
     })
-    if (!proceed) return { status: "cancelled" }
+    if (!proceed) return { status: "back" } // "Back" means the list, not closing the manager
     return runOpenTabs(openTabs, toast, `Set "${set.name}"`, existing, { focus, staleCount: stale.length })
   }
 
@@ -229,7 +233,10 @@ export async function runWorkspaceManager({
     }
     if (ids.length > MAX_TAB_SESSIONS) {
       toast({
-        message: `A saved set holds at most ${MAX_TAB_SESSIONS} sessions; ${ids.length} tabs are open. Save a selection from the session picker instead.`,
+        message: sessionLimitMessage(
+          ids.length,
+          "Split your open tabs into two sets: in the session picker (ctrl+p), select up to 20 and save with ctrl+s, then save the rest the same way.",
+        ),
         variant: "warning",
       })
       return { status: "cancelled" }
@@ -318,10 +325,18 @@ export async function runWorkspaceManager({
         },
       ],
     })
+    // Opening returns to the list when the user backs out of a stale prompt.
+    const openOrBack = async (set: WorkspaceRecord, focus: boolean) => {
+      const result = await openSetWith(set, focus)
+      return result.status === "back" ? undefined : result
+    }
     if (value !== undefined) {
       highlighted = value
       const set = sets.find(item => item.name === value)
-      return set ? openSetWith(set, false) : { status: "cancelled" }
+      if (!set) return { status: "cancelled" }
+      const result = await openOrBack(set, false)
+      if (result) return result
+      continue
     }
     if (signal === "pending") return { status: "cancelled" }
     if (signal === "save") {
@@ -330,8 +345,11 @@ export async function runWorkspaceManager({
     }
     const set = sets.find(item => item.name === target)
     if (!set) continue
-    if (signal === "open") return openSetWith(set, false)
-    if (signal === "open-focus") return openSetWith(set, true)
+    if (signal === "open" || signal === "open-focus") {
+      const result = await openOrBack(set, signal === "open-focus")
+      if (result) return result
+      continue
+    }
     if (signal === "prune") {
       await pruneSet(set)
       continue

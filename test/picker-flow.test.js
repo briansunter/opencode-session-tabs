@@ -266,7 +266,8 @@ test("more than 20 selected: open and save refuse in place, keeping the picker a
   for (const bind of ["ctrl+o", "ctrl+f", "ctrl+s"]) {
     runBind(bind)
     await settle(5)
-    assert.match(toasts.at(-1).message, /at most 20 sessions at a time \(25 selected\)/)
+    assert.match(toasts.at(-1).message, /25 sessions is over the limit of 20: the same cap as open_session_tabs, because more tabs than that at once are not usable\./)
+    assert.match(toasts.at(-1).message, bind === "ctrl+s" ? /Split them into two sets/ : /open the rest as a second batch/)
     assert.equal(toasts.at(-1).variant, "warning")
   }
   assert.equal(driver.shows.length, showsBefore, "the dialog never closed")

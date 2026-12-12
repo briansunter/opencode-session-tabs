@@ -1,12 +1,12 @@
 import type { DialogAlertOptions, DialogConfirmOptions, DialogPromptOptions, KeymapLayer } from "@opencode/plugin/tui/context"
 import type { JSX } from "@opentui/solid"
 import { errorMessage } from "../../shared/errors.ts"
-import { MAX_TAB_SESSIONS } from "../../shared/sessions.ts"
+import { MAX_TAB_SESSIONS, sessionLimitMessage } from "../../shared/sessions.ts"
 import type { WorkspaceRecord } from "../../shared/workspaces.ts"
 import { runOpenTabs } from "../flows.ts"
 import type { OpenTabs } from "../flows.ts"
 import { promptAndSaveWorkspace } from "../workspaces.ts"
-import { createSessionPickerController } from "./controller.ts"
+import { createSessionPickerController, limitRemedy } from "./controller.ts"
 import type { PickerController } from "./controller.ts"
 import { SessionPickerDialog } from "./view.tsx"
 
@@ -117,7 +117,7 @@ export async function runSessionPicker(deps: SessionPickerDeps) {
           const targets = controller.selectedIds()
           if (!targets.length && !outcome.fallback) continue // nothing to open; dialog stays up
           if (targets.length > MAX_TAB_SESSIONS) {
-            toast({ message: `Open at most ${MAX_TAB_SESSIONS} sessions at a time (${targets.length} selected).`, variant: "warning" })
+            toast({ message: sessionLimitMessage(targets.length, limitRemedy("open")), variant: "warning" })
             continue // dialog stays up
           }
           dialog.clear()
@@ -132,7 +132,7 @@ export async function runSessionPicker(deps: SessionPickerDeps) {
           continue
         }
         if (ids.length > MAX_TAB_SESSIONS) {
-          toast({ message: `Save at most ${MAX_TAB_SESSIONS} sessions at a time (${ids.length} selected).`, variant: "warning" })
+          toast({ message: sessionLimitMessage(ids.length, limitRemedy("save")), variant: "warning" })
           continue // dialog stays up
         }
         // prompt/confirm/alert replace the picker dialog (its onClose settles

@@ -13,6 +13,8 @@ export type PreviewLoader = {
 
 // Only the most recently started load may cache and report; slower, older
 // loads resolve to null so a fast-moving cursor never shows stale previews.
+// A failed newest load rejects (uncached) so the caller can show an error
+// state instead of mistaking the failure for an empty session.
 export function createPreviewLoader({ load }: { readonly load: (sessionID: string) => Promise<string> }): PreviewLoader {
   let generation = 0
   const cache = new Map<string, string>()
@@ -24,11 +26,12 @@ export function createPreviewLoader({ load }: { readonly load: (sessionID: strin
       const cached = cache.get(sessionID)
       if (cached !== undefined) return cached
       const token = ++generation
-      let text = ""
+      let text: string
       try {
         text = await load(sessionID)
-      } catch {
-        text = ""
+      } catch (error) {
+        if (token !== generation) return null
+        throw error
       }
       if (token !== generation) return null
       const value = typeof text === "string" ? text.trim() : ""

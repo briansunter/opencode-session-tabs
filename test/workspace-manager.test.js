@@ -83,6 +83,12 @@ test("declining the stale notice opens nothing", async () => {
   driver.submit("review")
   const confirm = await driver.next()
   driver.answerConfirm(false)
+  // "Back" returns to the list with the set still highlighted.
+  const list = await driver.next()
+  assert.equal(list.kind, "select")
+  assert.equal(list.options.current, "review")
+  assert.deepEqual(opened, [])
+  driver.escape()
   assert.deepEqual(await done, { status: "cancelled" })
   assert.deepEqual(opened, [])
 })
@@ -98,8 +104,35 @@ test("an entirely missing set offers prune or delete instead of opening", async 
   assert.equal(alert.kind, "alert")
   assert.match(alert.options.message, /Every saved session no longer exists/)
   driver.closeAlert()
+  // Back on the list, where the suggested ctrl+r prune works right away.
+  const list = await driver.next()
+  assert.equal(list.kind, "select")
+  assert.equal(list.options.current, "ghosts")
+  driver.trigger("ctrl+r", "ghosts")
+  const confirm = await driver.next()
+  assert.match(confirm.options.title, /Empty set/)
+  driver.answerConfirm(false)
+  await driver.next()
+  driver.escape()
   assert.deepEqual(await done, { status: "cancelled" })
   assert.deepEqual(opened, [])
+})
+
+test("ctrl+o and ctrl+f also return to the list after backing out of a stale prompt", async () => {
+  for (const bind of ["ctrl+o", "ctrl+f"]) {
+    const { driver, deps, opened } = makeDeps()
+    const done = runWorkspaceManager(deps)
+    await driver.next()
+    driver.trigger(bind, "review")
+    const confirm = await driver.next()
+    assert.equal(confirm.kind, "confirm")
+    driver.answerConfirm(false)
+    const list = await driver.next()
+    assert.equal(list.kind, "select", `${bind}: back to the list`)
+    driver.escape()
+    assert.deepEqual(await done, { status: "cancelled" })
+    assert.deepEqual(opened, [])
+  }
 })
 
 test("ctrl+f opens a set and focuses its last tab", async () => {
@@ -411,7 +444,7 @@ test("saving more than 20 open tabs warns instead of walking through a doomed pr
   assert.equal(reopened.kind, "select")
   assert.equal(driver.prompts.length, 0)
   assert.deepEqual(saved, [])
-  assert.match(toasts.at(-1).message, /at most 20 sessions; 21 tabs are open/)
+  assert.match(toasts.at(-1).message, /21 sessions is over the limit of 20: the same cap as open_session_tabs, because more tabs than that at once are not usable\. Split your open tabs into two sets/)
   driver.escape()
   await done
 })

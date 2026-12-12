@@ -22,7 +22,7 @@ test("preview loader lets only the newest request cache or report", async () => 
   assert.equal(await loader.load("ses_b"), "latest text")
 })
 
-test("preview loader reports failures as empty without caching", async () => {
+test("preview loader rejects failures for the newest load without caching them", async () => {
   let failures = 0
   const loader = createPreviewLoader({
     load: async () => {
@@ -30,11 +30,24 @@ test("preview loader reports failures as empty without caching", async () => {
       throw new Error("boom")
     },
   })
-  assert.equal(await loader.load("ses_a"), "")
+  await assert.rejects(loader.load("ses_a"), /boom/)
   assert.equal(loader.peek("ses_a"), undefined)
   assert.equal(failures, 1)
-  assert.equal(await loader.load("ses_a"), "")
+  await assert.rejects(loader.load("ses_a"), /boom/)
   assert.equal(failures, 2, "failures are not cached")
+})
+
+test("a superseded load that fails resolves null instead of rejecting", async () => {
+  const gates = {}
+  const loader = createPreviewLoader({
+    load: id => new Promise((resolve, reject) => { gates[id] = { resolve, reject } }),
+  })
+  const first = loader.load("ses_a")
+  const second = loader.load("ses_b")
+  gates.ses_a.reject(new Error("late failure"))
+  assert.equal(await first, null)
+  gates.ses_b.resolve("ok")
+  assert.equal(await second, "ok")
 })
 
 test("preview source prefers the data cache and only falls back to the client when it holds nothing", async () => {

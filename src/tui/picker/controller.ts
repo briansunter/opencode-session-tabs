@@ -1,7 +1,8 @@
 import { batch, createEffect, createMemo, createRoot, createSignal, untrack } from "solid-js"
+import { errorMessage } from "../../shared/errors.ts"
 import { singleLine, summarizeSessions } from "../../shared/format.ts"
 import { filterSessions } from "../../shared/search.ts"
-import { MAX_TAB_SESSIONS } from "../../shared/sessions.ts"
+import { MAX_TAB_SESSIONS, sessionLimitMessage } from "../../shared/sessions.ts"
 import type { SessionLike } from "../../shared/sessions.ts"
 import { createPreviewLoader } from "../preview.ts"
 
@@ -51,6 +52,8 @@ export type PickerController = {
   previewOpen(): boolean
   previewLoading(): boolean
   previewBody(): string | undefined
+  /** Set when the highlighted preview failed to load; never cached. */
+  previewError(): string | undefined
   previewHeader(): string | undefined
   togglePreview(): void
   closePreview(): void
@@ -68,6 +71,14 @@ export type PickerController = {
   takeRequest(): Promise<PickerRequest>
   resetRequests(): void
   dispose(): void
+}
+
+/** What to do with an oversized picker selection, per action. */
+export function limitRemedy(action: "open" | "save"): string {
+  const deselect = "Deselect some with Enter or ctrl+t (ctrl+a clears the shown rows)"
+  return action === "save"
+    ? `Split them into two sets: ${deselect}, save, then select the rest and save again.`
+    : `${deselect}, then open the rest as a second batch.`
 }
 
 export function createSessionPickerController(options: PickerControllerOptions): PickerController {
@@ -89,6 +100,7 @@ export function createSessionPickerController(options: PickerControllerOptions):
     const [previewId, setPreviewId] = createSignal<string | undefined>(undefined)
     const [previewBody, setPreviewBody] = createSignal<string | undefined>(undefined)
     const [previewLoading, setPreviewLoading] = createSignal(false)
+    const [previewError, setPreviewError] = createSignal<string | undefined>(undefined)
     // Bumped when a preview load fills the loader cache so search, which also
     // matches previewed text, re-runs for the newly searchable rows.
     const [previewVersion, setPreviewVersion] = createSignal(0)
@@ -196,6 +208,7 @@ export function createSessionPickerController(options: PickerControllerOptions):
       batch(() => {
         setPreviewId(undefined)
         setPreviewBody(undefined)
+        setPreviewError(undefined)
         setPreviewLoading(false)
       })
     }
@@ -204,9 +217,20 @@ export function createSessionPickerController(options: PickerControllerOptions):
       batch(() => {
         setPreviewId(id)
         setPreviewBody(undefined)
+        setPreviewError(undefined)
         setPreviewLoading(true)
       })
-      const text = await previews.load(id)
+      let text: string | null
+      try {
+        text = await previews.load(id)
+      } catch (error) {
+        if (untrack(previewId) !== id) return
+        batch(() => {
+          setPreviewError(errorMessage(error))
+          setPreviewLoading(false)
+        })
+        return
+      }
       // Newest-wins: a newer preview request, a close, or disposal (null from
       // the loader's generation guard) supersedes this load.
       if (untrack(previewId) !== id || text === null) return
@@ -259,18 +283,15 @@ export function createSessionPickerController(options: PickerControllerOptions):
     // MAX_TAB_SESSIONS). Refuse an oversized selection in place so the picker
     // stays open with the query and selection intact, instead of closing and
     // then failing validation.
-    function withinLimit(action: string): boolean {
+    function withinLimit(action: "open" | "save"): boolean {
       const count = selected().length
       if (count <= MAX_TAB_SESSIONS) return true
-      toast({
-        message: `${action} at most ${MAX_TAB_SESSIONS} sessions at a time (${count} selected). Deselect some with Enter or ctrl+t, or clear the shown rows with ctrl+a.`,
-        variant: "warning",
-      })
+      toast({ message: sessionLimitMessage(count, limitRemedy(action)), variant: "warning" })
       return false
     }
 
     function open(focus: boolean) {
-      if (!withinLimit("Open")) return
+      if (!withinLimit("open")) return
       request({ type: "open", focus, fallback: highlightedRow()?.id })
     }
 
@@ -279,7 +300,7 @@ export function createSessionPickerController(options: PickerControllerOptions):
         toast({ message: "Select sessions first: Enter or ctrl+t toggles selection.", variant: "warning" })
         return
       }
-      if (!withinLimit("Save")) return
+      if (!withinLimit("save")) return
       request({ type: "save" })
     }
 
@@ -308,6 +329,7 @@ export function createSessionPickerController(options: PickerControllerOptions):
       previewOpen: () => previewId() !== undefined,
       previewLoading: () => previewLoading(),
       previewBody: () => previewBody(),
+      previewError: () => previewError(),
       previewHeader,
       togglePreview,
       closePreview,

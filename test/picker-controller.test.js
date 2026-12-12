@@ -100,16 +100,36 @@ test("preview loading races: a superseded load never overwrites a newer target",
   controller.dispose()
 })
 
-test("preview failures fall back to the empty-message notice body", async () => {
+test("preview failures show an error state, not an empty session, and can be retried", async () => {
+  let fail = true
   const { controller } = makeController({
-    loadPreviewText: async () => {
-      throw new Error("message sync failed")
+    loadPreviewText: async id => {
+      if (fail) throw { _tag: "RpcError", message: "message sync failed" }
+      return previews[id] ?? ""
     },
   })
   controller.move(1) // ses_a
   controller.togglePreview()
   await settle(1)
   assert.equal(controller.previewLoading(), false)
+  assert.equal(controller.previewError(), "message sync failed")
+  assert.equal(controller.previewBody(), undefined, "no empty body that would read as 'No messages'")
+  // ctrl+r twice: close, then reopen retries the (uncached) load.
+  fail = false
+  controller.togglePreview()
+  assert.equal(controller.previewError(), undefined, "closing clears the error")
+  controller.togglePreview()
+  await settle(1)
+  assert.equal(controller.previewError(), undefined)
+  assert.match(controller.previewBody(), /token refresh expired/)
+  controller.dispose()
+})
+
+test("an empty but successful preview stays distinct from a failure", async () => {
+  const { controller } = makeController({ loadPreviewText: async () => "" })
+  controller.togglePreview()
+  await settle(1)
+  assert.equal(controller.previewError(), undefined)
   assert.equal(controller.previewBody(), "", "the view renders the no-messages notice for an empty body")
   controller.dispose()
 })

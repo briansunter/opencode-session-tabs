@@ -8,6 +8,14 @@ const SESSION_ID = /^ses[\w-]+$/
 export const MAX_TAB_SESSIONS = 20
 
 /**
+ * Why the cap exists and what to do about it, for every place that enforces
+ * it in the TUI. `count` is how many sessions the user tried to use.
+ */
+export function sessionLimitMessage(count: number, remedy: string): string {
+  return `${count} sessions is over the limit of ${MAX_TAB_SESSIONS}: the same cap as open_session_tabs, because more tabs than that at once are not usable. ${remedy}`
+}
+
+/**
  * Structural view of a session. Callers may hold a full `SessionInfo`, a wire
  * page entry, or a hand-built test double; only these fields are ever read.
  */
