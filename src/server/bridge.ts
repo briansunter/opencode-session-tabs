@@ -92,8 +92,13 @@ export function createBridge({ getSession, emit, timeoutMs = 10000 }: BridgeDeps
       pending.set(requestID, { sessionIDs, finish, clientID: undefined })
       signal?.addEventListener("abort", abort, { once: true })
       timer = setTimeout(() => finish(new Error(
-        "No TUI confirmation received. Load this plugin in the TUI and keep the originating session open. " +
-        "The request has expired; any tabs already opened are left intact."
+        pending.get(requestID)?.clientID
+          // A TUI claimed the batch but did not acknowledge it in time: it was
+          // reached, so the load/keep-open advice would be misleading.
+          ? "A TUI accepted the request but did not confirm it in time. Some tabs may have opened; " +
+            "retrying the same IDs is safe and skips tabs that are already open."
+          : "No TUI confirmation received. Load this plugin in the TUI and keep the originating session open. " +
+            "The request has expired; any tabs already opened are left intact."
       )), timeoutMs)
       Promise.resolve().then(() => emit({
         requestID,
