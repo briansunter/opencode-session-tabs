@@ -1,4 +1,4 @@
-import { validateSessionIDs } from "./sessions.ts"
+import { isSessionNotFound, validateSessionIDs } from "./sessions.ts"
 
 // ---------------------------------------------------------------------------
 // Saved session sets ("workspaces"): durable named lists of session IDs.
@@ -22,6 +22,37 @@ export type WorkspaceStoreDeps = {
   write(value: WorkspaceCollection): Promise<void>
   exists(sessionID: string, signal?: AbortSignal): Promise<boolean>
   now?: () => number
+  /** Serializes read-modify-write cycles. Defaults to a process-wide lock. */
+  lock?: WorkspaceLock
+}
+
+export type WorkspaceLock = <T>(task: () => Promise<T>) => Promise<T>
+
+/**
+ * A FIFO mutex: each task starts after the previous one settles, and a
+ * rejection never blocks the queue.
+ */
+export function createWorkspaceLock(): WorkspaceLock {
+  let tail: Promise<unknown> = Promise.resolve()
+  return task => {
+    const run = tail.then(task, task)
+    tail = run.then(() => undefined, () => undefined)
+    return run
+  }
+}
+
+// Every saved set lives under one storage key, so save/remove are
+// read-modify-write cycles. The server loads one plugin instance per location
+// and they all share the plugin's storage; without a shared lock two
+// overlapping writes (two TUIs, the agent tool and a prune) would each rewrite
+// the collection from a stale read and silently drop the other's change. The
+// lock is kept on globalThis so instances, and module copies loaded across
+// plugin reloads, in this process all queue on the same one.
+const SHARED_LOCK = Symbol.for("opencode-session-tabs.workspace-lock")
+function sharedWorkspaceLock(): WorkspaceLock {
+  const holder = globalThis as typeof globalThis & { [SHARED_LOCK]?: WorkspaceLock }
+  holder[SHARED_LOCK] ??= createWorkspaceLock()
+  return holder[SHARED_LOCK]
 }
 
 export type WorkspaceStore = {
@@ -67,7 +98,13 @@ export function normalizeWorkspaceCollection(value: unknown): WorkspaceRecord[] 
   return list.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-export function createWorkspaceStore({ read, write, exists, now = () => Date.now() }: WorkspaceStoreDeps): WorkspaceStore {
+export function createWorkspaceStore({
+  read,
+  write,
+  exists,
+  now = () => Date.now(),
+  lock = sharedWorkspaceLock(),
+}: WorkspaceStoreDeps): WorkspaceStore {
   async function collection(): Promise<WorkspaceRecord[]> {
     const raw = await read()
     const record = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined
@@ -98,52 +135,60 @@ export function createWorkspaceStore({ read, write, exists, now = () => Date.now
       const ids = validateSessionIDs(sessionIDs)
       signal?.throwIfAborted()
       // Refuse to save sessions that do not exist; a saved set must be openable.
-      const missing: string[] = []
-      for (const id of ids) {
-        if (!(await exists(id, signal))) missing.push(id)
-      }
+      // Lookup failures other than "not found" reject from `exists` and
+      // surface as themselves rather than as missing sessions.
+      const present = await Promise.all(ids.map(id => exists(id, signal)))
+      const missing = ids.filter((_, index) => !present[index])
       if (missing.length) {
         throw new Error(`Cannot save set "${clean}": ${missing.length} session(s) no longer exist: ${missing.join(", ")}.`)
       }
       signal?.throwIfAborted()
-      const list = await collection()
-      const previous = list.find(workspace => workspace.name === clean)
-      const record: WorkspaceRecord = {
-        name: clean,
-        sessionIDs: ids,
-        createdAt: previous?.createdAt ?? now(),
-        updatedAt: now(),
-      }
-      await persist([...list.filter(workspace => workspace.name !== clean), record])
-      return record
+      return lock(async () => {
+        const list = await collection()
+        const previous = list.find(workspace => workspace.name === clean)
+        const record: WorkspaceRecord = {
+          name: clean,
+          sessionIDs: ids,
+          createdAt: previous?.createdAt ?? now(),
+          updatedAt: now(),
+        }
+        await persist([...list.filter(workspace => workspace.name !== clean), record])
+        return record
+      })
     },
     async remove({ name }) {
       const clean = validateWorkspaceName(name)
-      const list = await collection()
-      if (!list.some(workspace => workspace.name === clean)) return { removed: false }
-      await persist(list.filter(workspace => workspace.name !== clean))
-      return { removed: true }
+      return lock(async () => {
+        const list = await collection()
+        if (!list.some(workspace => workspace.name === clean)) return { removed: false }
+        await persist(list.filter(workspace => workspace.name !== clean))
+        return { removed: true }
+      })
     },
   }
 }
 
 /**
- * Checks each saved ID against the authoritative server; missing sessions are
- * reported instead of opened, so stale sets degrade gracefully.
+ * Checks each saved ID against the authoritative server, in parallel, keeping
+ * the saved order. Only a definite "session not found" marks an ID stale; any
+ * other lookup failure (timeout, abort, connection loss) rejects, because
+ * reporting a live session as stale would let a prune delete it from the set.
  */
 export async function resolveExistingSessions({ get, sessionIDs }: {
   readonly get: (sessionID: string) => Promise<unknown>
   readonly sessionIDs: readonly string[]
 }): Promise<{ existing: string[]; stale: string[] }> {
-  const existing: string[] = []
-  const stale: string[] = []
-  for (const sessionID of sessionIDs) {
+  const found = await Promise.all(sessionIDs.map(async sessionID => {
     try {
       await get(sessionID)
-      existing.push(sessionID)
-    } catch {
-      stale.push(sessionID)
+      return true
+    } catch (error) {
+      if (isSessionNotFound(error)) return false
+      throw error
     }
+  }))
+  return {
+    existing: sessionIDs.filter((_, index) => found[index]),
+    stale: sessionIDs.filter((_, index) => !found[index]),
   }
-  return { existing, stale }
 }

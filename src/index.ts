@@ -4,6 +4,7 @@ import { createBridge } from "./server/bridge.ts"
 import type { RequestedEvent } from "./server/bridge.ts"
 import { createRpcHandlers } from "./server/handlers.ts"
 import { createSessionTool } from "./server/tool.ts"
+import { isSessionNotFound } from "./shared/sessions.ts"
 import { createWorkspaceStore } from "./shared/workspaces.ts"
 
 export default Plugin.define({
@@ -23,8 +24,11 @@ export default Plugin.define({
         try {
           await ctx.session.get({ sessionID }, { signal })
           return true
-        } catch {
-          return false
+        } catch (error) {
+          // Only a definite not-found means "missing"; other failures (abort,
+          // timeout, storage/location errors) surface as themselves.
+          if (isSessionNotFound(error)) return false
+          throw error
         }
       },
     })

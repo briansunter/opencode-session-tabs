@@ -131,8 +131,22 @@ export async function runWorkspaceManager({
     return `${set.sessionIDs.length} session(s) · updated ${formatRelativeTime(now(), set.updatedAt)} · ${preview}`
   }
 
+  // A lookup failure that is not a definite "session not found" aborts the
+  // action: nothing is opened, skipped, or pruned on a guess.
+  const checkSet = async (set: WorkspaceRecord) => {
+    try {
+      return await resolveExistingSessions({ get: getSession, sessionIDs: set.sessionIDs })
+    } catch (error) {
+      const message = `Could not check the sessions in set "${set.name}": ${errorMessage(error)} Nothing was changed.`
+      toast({ message, variant: "error" })
+      return { error: message }
+    }
+  }
+
   const openSetWith = async (set: WorkspaceRecord, focus: boolean): Promise<WorkspaceFlowResult> => {
-    const { existing, stale } = await resolveExistingSessions({ get: getSession, sessionIDs: set.sessionIDs })
+    const checked = await checkSet(set)
+    if ("error" in checked) return { status: "error", message: checked.error }
+    const { existing, stale } = checked
     if (!stale.length) return runOpenTabs(openTabs, toast, `Set "${set.name}"`, existing, { focus })
     if (!existing.length) {
       await dialog.alert({
@@ -151,7 +165,9 @@ export async function runWorkspaceManager({
   }
 
   const pruneSet = async (set: WorkspaceRecord): Promise<void> => {
-    const { existing, stale } = await resolveExistingSessions({ get: getSession, sessionIDs: set.sessionIDs })
+    const checked = await checkSet(set)
+    if ("error" in checked) return
+    const { existing, stale } = checked
     if (!stale.length) {
       toast({ message: `Set "${set.name}" has no stale sessions.`, variant: "info" })
       return

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { runWorkspaceManager } from "../src/tui/workspaces.ts"
 import { resolveExistingSessions } from "../src/shared/workspaces.ts"
 import { fakeDialog } from "./helpers/fake-dialog.js"
-import { NOW } from "./helpers/fixtures.js"
+import { NOW, sessionNotFound } from "./helpers/fixtures.js"
 const sets = [
   { name: "review", sessionIDs: ["ses_a", "ses_gone"], createdAt: NOW - 5000, updatedAt: NOW - 1000 },
   { name: "docs", sessionIDs: ["ses_b"], createdAt: NOW - 9000, updatedAt: NOW - 8000 },
@@ -30,7 +30,7 @@ function makeDeps(overrides = {}) {
       return { removed: true }
     },
     getSession: async id => {
-      if (!existing.includes(id)) throw new Error("not found")
+      if (!existing.includes(id)) throw sessionNotFound(id)
     },
     sessionTitle: id => titles[id],
     openTabs: async (ids, { focus } = {}) => {
@@ -336,10 +336,67 @@ test("disabled tabs explain themselves instead of opening a modal", async () => 
 test("resolveExistingSessions partitions saved IDs against the server", async () => {
   const { existing, stale } = await resolveExistingSessions({
     get: async id => {
-      if (id === "ses_gone") throw new Error("not found")
+      if (id === "ses_gone") throw sessionNotFound(id)
     },
     sessionIDs: ["ses_a", "ses_gone", "ses_b"],
   })
   assert.deepEqual(existing, ["ses_a", "ses_b"])
   assert.deepEqual(stale, ["ses_gone"])
+})
+
+test("resolveExistingSessions rejects on lookup failures that are not a definite not-found", async () => {
+  // Regression: a timeout or dropped connection used to mark live sessions
+  // stale, which let a prune remove them from the saved set.
+  for (const failure of [
+    new Error("not found"), // untagged: could be a location or route error
+    { _tag: "RpcError", type: "rpc.internal", message: "location not found" },
+    new DOMException("The operation timed out.", "TimeoutError"),
+    new Error("fetch failed"),
+  ]) {
+    await assert.rejects(
+      resolveExistingSessions({
+        get: async id => {
+          if (id === "ses_b") throw failure
+        },
+        sessionIDs: ["ses_a", "ses_b"],
+      }),
+      error => error === failure,
+    )
+  }
+})
+
+test("a transient lookup failure never offers to prune or delete a set", async () => {
+  const { driver, deps, saved, removed, toasts } = makeDeps({
+    getSession: async () => {
+      throw new Error("fetch failed")
+    },
+  })
+  const done = runWorkspaceManager(deps)
+  await driver.next()
+  driver.trigger("ctrl+r", "review")
+  const reopened = await driver.next()
+  assert.equal(reopened.kind, "select", "no prune/delete confirmation is shown")
+  assert.deepEqual(saved, [])
+  assert.deepEqual(removed, [])
+  assert.match(toasts.at(-1).message, /Could not check the sessions in set "review": fetch failed Nothing was changed\./)
+  assert.equal(toasts.at(-1).variant, "error")
+  driver.escape()
+  await done
+})
+
+test("a transient lookup failure while opening a set opens nothing and reports it", async () => {
+  const { driver, deps, opened, toasts } = makeDeps({
+    getSession: async id => {
+      if (id === "ses_a") throw { _tag: "RpcError", message: "connection reset" }
+    },
+  })
+  const done = runWorkspaceManager(deps)
+  await driver.next()
+  driver.submit("review")
+  const outcome = await done
+  assert.equal(outcome.status, "error")
+  assert.match(outcome.message, /connection reset/)
+  assert.deepEqual(opened, [])
+  assert.equal(driver.confirms.length, 0, "no stale-skip confirmation is shown")
+  assert.equal(toasts.at(-1).variant, "error")
 })

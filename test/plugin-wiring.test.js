@@ -12,7 +12,8 @@ test("server setup registers the RPC handlers and tool, then disposes on cleanup
   const context = {
     session: {
       async get({ sessionID }) {
-        if (sessionID === "ses_missing") throw new Error("not found")
+        if (sessionID === "ses_missing") throw { _tag: "SessionNotFoundError", sessionID, message: `Session not found: ${sessionID}` }
+        if (sessionID === "ses_flaky") throw { _tag: "RpcError", message: "connection reset" }
         return session(sessionID)
       },
     },
@@ -79,6 +80,17 @@ test("server setup registers the RPC handlers and tool, then disposes on cleanup
   const saved = await registered[0].handlers.workspaceSave({ name: " daily ", sessionIDs: ["ses_a"] }, {})
   assert.equal(saved.name, "daily")
   assert.deepEqual(await registered[0].handlers.workspaceList(), { workspaces: [saved] })
+  // The server's existence check: only a tagged not-found means "missing";
+  // a transport failure surfaces as itself instead of a false "no longer exist".
+  await assert.rejects(
+    registered[0].handlers.workspaceSave({ name: "gone", sessionIDs: ["ses_missing"] }, {}),
+    /1 session\(s\) no longer exist: ses_missing/,
+  )
+  await assert.rejects(
+    registered[0].handlers.workspaceSave({ name: "flaky", sessionIDs: ["ses_flaky"] }, {}),
+    error => error?.message === "connection reset",
+  )
+  assert.deepEqual((await registered[0].handlers.workspaceList()).workspaces.map(set => set.name), ["daily"])
 
   cleanup()
   await assert.rejects(
