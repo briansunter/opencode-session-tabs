@@ -1,6 +1,7 @@
 import type { Dialog } from "@opencode/plugin/tui/context"
 import { errorMessage } from "../shared/errors.ts"
 import { formatRelativeTime } from "../shared/format.ts"
+import { MAX_TAB_SESSIONS } from "../shared/sessions.ts"
 import { resolveExistingSessions, validateWorkspaceName } from "../shared/workspaces.ts"
 import type { WorkspaceRecord } from "../shared/workspaces.ts"
 import { runOpenTabs } from "./flows.ts"
@@ -223,6 +224,13 @@ export async function runWorkspaceManager({
     const ids = [...new Set(openTabIDs())]
     if (!ids.length) {
       toast({ message: "No open tabs to save.", variant: "warning" })
+      return { status: "cancelled" }
+    }
+    if (ids.length > MAX_TAB_SESSIONS) {
+      toast({
+        message: `A saved set holds at most ${MAX_TAB_SESSIONS} sessions; ${ids.length} tabs are open. Save a selection from the session picker instead.`,
+        variant: "warning",
+      })
       return { status: "cancelled" }
     }
     return promptAndSaveWorkspace({

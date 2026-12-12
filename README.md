@@ -242,7 +242,8 @@ Repeated calls do not create duplicate tabs.
   the required full-screen TUI tab interface on their own.
 - If the calling session is open in multiple TUIs, the first one to claim the
   request handles it; the others leave their tabs unchanged.
-- Confirmation times out after 10 seconds. A timeout or cancellation can leave
+- A TUI must claim the request within 10 seconds, then has 30 seconds to open the tabs and
+  confirm. A timeout or cancellation can leave
   tabs already opened intact; retrying the same IDs is safe.
 - Tab preferences, session contents, and model settings are not changed.
 
@@ -253,6 +254,7 @@ Repeated calls do not create duplicate tabs.
 | Agent cannot find `open_session_tabs` | Run `opencode plugin list` to check installation, then `opencode reload`. If needed, reopen the TUI with the same session. |
 | “Session tabs are disabled” | Enable tabs through **Ctrl+P → Open settings**, or merge the setting below into your CLI config. |
 | Picker/workspaces commands are missing | Same as above: check `opencode plugin list`, then `opencode reload`; reopen the TUI so the `./tui` entrypoint loads. |
+| Picker or workspaces command does nothing | A previous dialog is still open, or a server request is in flight; every request is bounded at 15s, after which an error toast appears and the command works again. |
 | “No TUI confirmation received” | Keep the calling session open in a full-screen TUI connected to the same server. Reload the plugin or reopen the TUI, then retry. |
 | “No sessions were found on the connected server” | The picker queries the server globally, so this means the server really has no sessions. Check that the TUI is connected to the server you expect, then run `/tabs` again. |
 | “Could not load sessions from the server: …” | The discovery request failed (or timed out after 15s). The message is the server's error; check the connection and run `/tabs` again. |

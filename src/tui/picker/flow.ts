@@ -116,7 +116,10 @@ export async function runSessionPicker(deps: SessionPickerDeps) {
         if (outcome.type === "open") {
           const targets = controller.selectedIds()
           if (!targets.length && !outcome.fallback) continue // nothing to open; dialog stays up
-          if (targets.length > MAX_TAB_SESSIONS) continue // controller already warned; dialog stays up
+          if (targets.length > MAX_TAB_SESSIONS) {
+            toast({ message: `Open at most ${MAX_TAB_SESSIONS} sessions at a time (${targets.length} selected).`, variant: "warning" })
+            continue // dialog stays up
+          }
           dialog.clear()
           if (!targets.length && outcome.fallback) {
             return runOpenTabs(deps.openTabs, toast, "Open", [outcome.fallback], { focus: outcome.focus })
@@ -128,7 +131,10 @@ export async function runSessionPicker(deps: SessionPickerDeps) {
           toast({ message: "Select sessions first: Enter or ctrl+t toggles selection.", variant: "warning" })
           continue
         }
-        if (ids.length > MAX_TAB_SESSIONS) continue // controller already warned; dialog stays up
+        if (ids.length > MAX_TAB_SESSIONS) {
+          toast({ message: `Save at most ${MAX_TAB_SESSIONS} sessions at a time (${ids.length} selected).`, variant: "warning" })
+          continue // dialog stays up
+        }
         // prompt/confirm/alert replace the picker dialog (its onClose settles
         // the already-resolved race); afterwards the outer loop re-shows it
         // with query, highlight, selection, and preview intact.

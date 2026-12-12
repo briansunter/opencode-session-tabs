@@ -218,10 +218,12 @@ export function createSessionPickerController(options: PickerControllerOptions):
     }
 
     function togglePreview() {
+      // ctrl+r always closes an open preview, even when the query now
+      // filters out every row (the preview's own hint promises it).
+      const open = untrack(previewId)
       const row = highlightedRow()
-      if (!row) return
-      if (untrack(previewId) === row.id) closePreview()
-      else void openPreview(row.id)
+      if (open !== undefined && (!row || open === row.id)) closePreview()
+      else if (row) void openPreview(row.id)
     }
 
     let queued: PickerRequest | undefined
@@ -261,7 +263,7 @@ export function createSessionPickerController(options: PickerControllerOptions):
       const count = selected().length
       if (count <= MAX_TAB_SESSIONS) return true
       toast({
-        message: `${action} at most ${MAX_TAB_SESSIONS} sessions at a time (${count} selected). Deselect some with Enter or ctrl+t.`,
+        message: `${action} at most ${MAX_TAB_SESSIONS} sessions at a time (${count} selected). Deselect some with Enter or ctrl+t, or clear the shown rows with ctrl+a.`,
         variant: "warning",
       })
       return false

@@ -400,3 +400,18 @@ test("a transient lookup failure while opening a set opens nothing and reports i
   assert.equal(driver.confirms.length, 0, "no stale-skip confirmation is shown")
   assert.equal(toasts.at(-1).variant, "error")
 })
+
+test("saving more than 20 open tabs warns instead of walking through a doomed prompt", async () => {
+  const tabs = Array.from({ length: 21 }, (_, index) => `ses_tab${index}`)
+  const { driver, deps, saved, toasts } = makeDeps({ openTabIDs: () => tabs })
+  const done = runWorkspaceManager(deps)
+  await driver.next()
+  driver.trigger("ctrl+s")
+  const reopened = await driver.next()
+  assert.equal(reopened.kind, "select")
+  assert.equal(driver.prompts.length, 0)
+  assert.deepEqual(saved, [])
+  assert.match(toasts.at(-1).message, /at most 20 sessions; 21 tabs are open/)
+  driver.escape()
+  await done
+})

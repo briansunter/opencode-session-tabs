@@ -22,12 +22,17 @@ export default Plugin.define({
 
     const workspaceRpc = context.client.rpc(SessionTabs)
     const rpcLocation = () => context.location ?? context.data.location.default()
+    // Every server call made inside an interactive flow is bounded: the flows
+    // run under a one-at-a-time guard, and a hung request would otherwise
+    // leave both commands ignored until the TUI restarts.
+    const REQUEST_TIMEOUT_MS = 15000
+    const bounded = () => ({ location: rpcLocation(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
     const listWorkspaces = async (): Promise<{ workspaces: WorkspaceRecord[] }> =>
-      workspaceRpc.workspaceList({}, { location: rpcLocation() }) as Promise<{ workspaces: WorkspaceRecord[] }>
+      workspaceRpc.workspaceList({}, bounded()) as Promise<{ workspaces: WorkspaceRecord[] }>
     const saveWorkspace = async (name: string, sessionIDs: readonly string[]): Promise<WorkspaceRecord> =>
-      workspaceRpc.workspaceSave({ name, sessionIDs: [...sessionIDs] }, { location: rpcLocation() }) as Promise<WorkspaceRecord>
+      workspaceRpc.workspaceSave({ name, sessionIDs: [...sessionIDs] }, bounded()) as Promise<WorkspaceRecord>
     const removeWorkspace = async (name: string): Promise<{ removed: boolean }> =>
-      workspaceRpc.workspaceRemove({ name }, { location: rpcLocation() }) as Promise<{ removed: boolean }>
+      workspaceRpc.workspaceRemove({ name }, bounded()) as Promise<{ removed: boolean }>
 
     const openTabs = async (sessionIDs: readonly string[], { focus = false } = {}) => {
       if (!context.ui.tabs.enabled()) {
@@ -67,7 +72,7 @@ export default Plugin.define({
         layer: context.keymap.layer,
         shortcut: context.keymap.shortcuts,
         themeMode: context.themeMode,
-        loadSessions: async () => discoverSessions({ list: listSessions, signal: AbortSignal.timeout(15000) }),
+        loadSessions: async () => discoverSessions({ list: listSessions, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
         openTabs,
         loadPreviewText,
         saveWorkspace,
@@ -87,7 +92,7 @@ export default Plugin.define({
         saveWorkspace,
         removeWorkspace,
         getSession: async (sessionID: string) => {
-          await context.client.session.get({ sessionID })
+          await context.client.session.get({ sessionID }, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
         },
         sessionTitle: (sessionID: string) => context.data.session.get(sessionID)?.title,
         openTabs,

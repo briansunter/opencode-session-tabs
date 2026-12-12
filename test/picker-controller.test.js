@@ -232,3 +232,18 @@ test("command table maps stable ids to the documented binds", () => {
   assert.equal(binds.down, "local.session-tabs.picker.next")
   controller.dispose()
 })
+
+test("ctrl+r closes an open preview even when the query filters out every row", async () => {
+  const { controller } = makeController()
+  controller.setQuery("login")
+  controller.togglePreview()
+  await settle(1)
+  assert.equal(controller.previewOpen(), true)
+  controller.setQuery("no such session")
+  assert.equal(controller.rows().length, 0)
+  controller.togglePreview()
+  assert.equal(controller.previewOpen(), false)
+  controller.togglePreview() // nothing highlighted: stays closed, no throw
+  assert.equal(controller.previewOpen(), false)
+  controller.dispose()
+})
