@@ -18,6 +18,7 @@ function pickerPalette(themeMode: string | undefined) {
     muted: light ? "#59636e" : "#8b949e",
     accent: light ? "#0969da" : "#58a6ff",
     check: light ? "#1a7f37" : "#3fb950",
+    error: light ? "#cf222e" : "#f85149",
   }
 }
 
@@ -60,9 +61,14 @@ export function SessionPickerDialog(props: {
     if (index < 0) return
     const target = scroll.getChildren()[index]
     if (!target) return
-    const y = target.y - scroll.y
-    if (y >= scroll.height) scroll.scrollBy(y - scroll.height + 1)
-    else if (y < 0) scroll.scrollBy(y)
+    // Rows are two lines (title + description): bring the whole row into the
+    // viewport, not just its first line. A row taller than the viewport is
+    // aligned to its top.
+    const viewport = scroll.viewport
+    const top = target.y - viewport.y
+    const bottom = top + target.height
+    if (top < 0 || target.height > viewport.height) scroll.scrollBy(top)
+    else if (bottom > viewport.height) scroll.scrollBy(bottom - viewport.height)
   }
   function scheduleScroll() {
     if (scrollScheduled) return
@@ -76,6 +82,9 @@ export function SessionPickerDialog(props: {
   createEffect(() => {
     c.highlightedId()
     c.rows()
+    // Closing a preview remounts the list at offset 0: scroll back to the
+    // highlighted row.
+    c.previewOpen()
     scheduleScroll()
   })
 
@@ -168,9 +177,18 @@ export function SessionPickerDialog(props: {
               {c.previewHeader() ?? ""}
             </text>
             <Show when={!c.previewLoading()} fallback={<text fg={colors.muted}>Loading preview…</text>}>
-              <text fg={colors.base} wrapMode="word">
-                {c.previewBody() || "No messages in this session yet."}
-              </text>
+              <Show
+                when={c.previewError() === undefined}
+                fallback={
+                  <text fg={colors.error} wrapMode="word">
+                    {`Could not load preview: ${c.previewError()}\nctrl+r twice retries.`}
+                  </text>
+                }
+              >
+                <text fg={colors.base} wrapMode="word">
+                  {c.previewBody() || "No messages in this session yet."}
+                </text>
+              </Show>
             </Show>
             <text fg={colors.muted}>ctrl+r or escape closes the preview</text>
           </box>

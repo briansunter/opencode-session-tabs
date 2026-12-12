@@ -305,3 +305,81 @@ test("the dialog registers its bindings in the host modal mode and never in the 
     await picker.setup.dispose()
   }
 })
+
+const manySessions = Array.from({ length: 20 }, (_, index) => ({
+  id: `ses_row${index}`,
+  title: `Row title ${index}`,
+  location: { directory: `/code/dir${index}` },
+  time: { updated: NOW - (index + 1) * 60_000 },
+}))
+
+test("scrolling keeps both lines of a two-line row visible", async () => {
+  // Regression: following the highlight scrolled by one line per row, so the
+  // highlighted row's description line stayed clipped below the viewport.
+  const picker = await startPicker({ loadSessions: async () => ({ sessions: manySessions.slice() }) }, { width: 100, height: 24 })
+  try {
+    for (let step = 0; step < 19; step++) {
+      picker.runBind("down")
+      await settle(1)
+      await picker.setup.flush()
+      const index = step + 1
+      const frame = picker.frame()
+      assert.match(frame, new RegExp(`›\\s+Row title ${index}\\b`), `row ${index} title visible`)
+      assert.match(frame, new RegExp(`/code/dir${index}\\b`), `row ${index} description visible`)
+    }
+    // And back up to the top.
+    picker.runBind("home")
+    await settle(1)
+    await picker.setup.flush()
+    assert.match(picker.frame(), /›\s+Row title 0\b/)
+    assert.match(picker.frame(), /\/code\/dir0\b/)
+  } finally {
+    picker.driver.closeShow()
+    await picker.done
+    await picker.setup.dispose()
+  }
+})
+
+test("closing a preview scrolls the list back to the highlighted row", async () => {
+  const picker = await startPicker({ loadSessions: async () => ({ sessions: manySessions.slice() }) }, { width: 100, height: 24 })
+  try {
+    picker.runBind("end")
+    await settle(1)
+    await picker.setup.flush()
+    picker.runBind("ctrl+r")
+    await settle(5)
+    await picker.setup.flush()
+    assert.equal(picker.runBind("escape"), undefined)
+    await settle(1)
+    await picker.setup.flush()
+    await settle(1)
+    await picker.setup.flush()
+    const frame = picker.frame()
+    assert.match(frame, /›\s+Row title 19\b/)
+    assert.match(frame, /\/code\/dir19\b/)
+  } finally {
+    picker.driver.closeShow()
+    await picker.done
+    await picker.setup.dispose()
+  }
+})
+
+test("a preview that fails to load renders an error state, not 'No messages'", async () => {
+  const picker = await startPicker({
+    loadPreviewText: async () => {
+      throw new Error("server unreachable")
+    },
+  })
+  try {
+    picker.runBind("ctrl+r")
+    await settle(5)
+    await picker.setup.flush()
+    const frame = picker.frame()
+    assert.match(frame, /Could not load preview: server unreachable/)
+    assert.ok(!frame.includes("No messages in this session yet."))
+  } finally {
+    picker.driver.closeShow()
+    await picker.done
+    await picker.setup.dispose()
+  }
+})
