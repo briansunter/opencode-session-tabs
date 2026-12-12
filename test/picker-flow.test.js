@@ -243,6 +243,47 @@ test("the selection stays intact and actionable after a save-set round-trip", as
   assert.deepEqual(opened, [{ ids: ["ses_a"], focus: false }])
 })
 
+test("more than 20 selected: open and save refuse in place, keeping the picker and selection", async () => {
+  // Regression: ctrl+a could select hundreds of sessions; ctrl+o then closed
+  // the picker and failed validation, losing the selection, and ctrl+s
+  // prompted for a name the server would reject.
+  const many = Array.from({ length: 25 }, (_, index) => ({
+    id: `ses_many${index}`,
+    title: `Session ${index}`,
+    location: { directory: "/code/app" },
+    time: { updated: NOW - index * 1000 },
+  }))
+  const { driver, deps, opened, saved, toasts, controller, runBind } = makeDeps({
+    loadSessions: async () => ({ sessions: many }),
+  })
+  const done = runSessionPicker(deps)
+  await driver.next()
+  controller().setQuery("session")
+  runBind("ctrl+a")
+  assert.equal(controller().selectedCount(), 25)
+  assert.match(controller().titleLine(), /25 selected \(max 20\)/)
+  const showsBefore = driver.shows.length
+  for (const bind of ["ctrl+o", "ctrl+f", "ctrl+s"]) {
+    runBind(bind)
+    await settle(5)
+    assert.match(toasts.at(-1).message, /at most 20 sessions at a time \(25 selected\)/)
+    assert.equal(toasts.at(-1).variant, "warning")
+  }
+  assert.equal(driver.shows.length, showsBefore, "the dialog never closed")
+  assert.ok(driver.currentShow(), "dialog still shown")
+  assert.equal(driver.prompts.length, 0, "no name prompt for an unsavable set")
+  assert.equal(controller().query(), "session")
+  assert.equal(controller().selectedCount(), 25)
+  assert.deepEqual(opened, [])
+  assert.deepEqual(saved, [])
+  // Deselecting down to the limit makes the same key work.
+  for (let index = 0; index < 5; index++) controller().toggleAt(`ses_many${index}`)
+  runBind("ctrl+o")
+  const outcome = await done
+  assert.equal(outcome.status, "opened")
+  assert.equal(opened[0].ids.length, 20)
+})
+
 test("saving without a selection explains how to select and the dialog stays open", async () => {
   const { driver, deps, saved, toasts, runBind } = makeDeps()
   const done = runSessionPicker(deps)

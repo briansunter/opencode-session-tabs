@@ -1,6 +1,7 @@
 import { batch, createEffect, createMemo, createRoot, createSignal, untrack } from "solid-js"
 import { singleLine, summarizeSessions } from "../../shared/format.ts"
 import { filterSessions } from "../../shared/search.ts"
+import { MAX_TAB_SESSIONS } from "../../shared/sessions.ts"
 import type { SessionLike } from "../../shared/sessions.ts"
 import { createPreviewLoader } from "../preview.ts"
 
@@ -252,7 +253,22 @@ export function createSessionPickerController(options: PickerControllerOptions):
       waiter = undefined
     }
 
+    // Batches are capped (tool, RPC schema, and saved sets all allow at most
+    // MAX_TAB_SESSIONS). Refuse an oversized selection in place so the picker
+    // stays open with the query and selection intact, instead of closing and
+    // then failing validation.
+    function withinLimit(action: string): boolean {
+      const count = selected().length
+      if (count <= MAX_TAB_SESSIONS) return true
+      toast({
+        message: `${action} at most ${MAX_TAB_SESSIONS} sessions at a time (${count} selected). Deselect some with Enter or ctrl+t.`,
+        variant: "warning",
+      })
+      return false
+    }
+
     function open(focus: boolean) {
+      if (!withinLimit("Open")) return
       request({ type: "open", focus, fallback: highlightedRow()?.id })
     }
 
@@ -261,11 +277,14 @@ export function createSessionPickerController(options: PickerControllerOptions):
         toast({ message: "Select sessions first: Enter or ctrl+t toggles selection.", variant: "warning" })
         return
       }
+      if (!withinLimit("Save")) return
       request({ type: "save" })
     }
 
     function titleLine() {
-      return `Open sessions as tabs — ${selected().length} selected${truncated ? ` · newest ${sessions.length} shown` : ""}`
+      const count = selected().length
+      const limit = count > MAX_TAB_SESSIONS ? ` (max ${MAX_TAB_SESSIONS})` : ""
+      return `Open sessions as tabs — ${count} selected${limit}${truncated ? ` · newest ${sessions.length} shown` : ""}`
     }
 
     function previewHeader() {

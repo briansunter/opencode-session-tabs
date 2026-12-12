@@ -1,6 +1,7 @@
 import type { DialogAlertOptions, DialogConfirmOptions, DialogPromptOptions, KeymapLayer } from "@opencode/plugin/tui/context"
 import type { JSX } from "@opentui/solid"
 import { errorMessage } from "../../shared/errors.ts"
+import { MAX_TAB_SESSIONS } from "../../shared/sessions.ts"
 import type { WorkspaceRecord } from "../../shared/workspaces.ts"
 import { runOpenTabs } from "../flows.ts"
 import type { OpenTabs } from "../flows.ts"
@@ -115,6 +116,7 @@ export async function runSessionPicker(deps: SessionPickerDeps) {
         if (outcome.type === "open") {
           const targets = controller.selectedIds()
           if (!targets.length && !outcome.fallback) continue // nothing to open; dialog stays up
+          if (targets.length > MAX_TAB_SESSIONS) continue // controller already warned; dialog stays up
           dialog.clear()
           if (!targets.length && outcome.fallback) {
             return runOpenTabs(deps.openTabs, toast, "Open", [outcome.fallback], { focus: outcome.focus })
@@ -126,6 +128,7 @@ export async function runSessionPicker(deps: SessionPickerDeps) {
           toast({ message: "Select sessions first: Enter or ctrl+t toggles selection.", variant: "warning" })
           continue
         }
+        if (ids.length > MAX_TAB_SESSIONS) continue // controller already warned; dialog stays up
         // prompt/confirm/alert replace the picker dialog (its onClose settles
         // the already-resolved race); afterwards the outer loop re-shows it
         // with query, highlight, selection, and preview intact.
