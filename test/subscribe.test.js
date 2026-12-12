@@ -48,3 +48,23 @@ test("TUI subscriber routes by origin and uses the event location for RPC", asyn
   await listener(event)
   assert.equal(claims.length, 1)
 })
+
+test("the acknowledgement gets its own deadline, independent of the claim's", async () => {
+  // Regression: one 10s signal covered claim, tab opening, and complete, so a
+  // slow open aborted the acknowledgement after the tabs had opened.
+  const h = host()
+  let listener
+  const claims = [], completions = []
+  const rpc = {
+    events: { on: (name, fn) => { listener = fn; return () => {} } },
+    claim: async (data, options) => { claims.push(options); return { claimed: true } },
+    complete: async (data, options) => { completions.push(options) },
+  }
+  subscribeTui(h.context, rpc)
+  await listener({ location: { directory: "/project/origin" }, data: { ...input, requestID: "req1", focus: false } })
+  assert.equal(completions.length, 1)
+  assert.ok(claims[0].signal instanceof AbortSignal)
+  assert.ok(completions[0].signal instanceof AbortSignal)
+  assert.notEqual(completions[0].signal, claims[0].signal)
+  assert.equal(completions[0].signal.aborted, false)
+})

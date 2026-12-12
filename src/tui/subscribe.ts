@@ -39,9 +39,11 @@ export function subscribeTui(context: Context, rpc: TabsRpc): () => void {
     const input = event.data
     if (disposed || !(route.type === "session" && route.sessionID === input.originSessionID) &&
         !tabSessionIDs(context.ui.tabs).includes(input.originSessionID)) return
-    const options: CallOptions = { location: event.location, signal: AbortSignal.timeout(10000) }
     try {
-      const result = await rpc.claim({ requestID: input.requestID, clientID }, options)
+      const result = await rpc.claim(
+        { requestID: input.requestID, clientID },
+        { location: event.location, signal: AbortSignal.timeout(10000) },
+      )
       if (!result.claimed || disposed) return
       let outcome: OpenTabsOutcome
       try {
@@ -49,7 +51,12 @@ export function subscribeTui(context: Context, rpc: TabsRpc): () => void {
       } catch (error) {
         outcome = { opened: [], alreadyOpen: [], focused: false, error: errorMessage(error) }
       }
-      await rpc.complete({ requestID: input.requestID, clientID, ...outcome }, options)
+      // Fresh deadline: opening tabs can take a while, and reusing the claim's
+      // signal would abort the acknowledgement after the tabs were opened.
+      await rpc.complete(
+        { requestID: input.requestID, clientID, ...outcome },
+        { location: event.location, signal: AbortSignal.timeout(10000) },
+      )
     } catch {
       // RPC/source failures must not reject the callback and kill its listener.
       context.ui.toast.show({ message: "Session-tabs request failed; no success was reported.", variant: "error" })
